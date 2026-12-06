@@ -1,0 +1,681 @@
+// ============================================================
+// ESPAÑA EN GUERRA — Interfaz gráfica (UI)
+// ============================================================
+
+const UI = {
+  // ---------- Utilidades internas ----------
+
+  /**
+   * Escapa HTML para evitar inyección XSS al insertar datos dinámicos.
+   */
+  escapeHtml(texto) {
+    if (texto == null) return "";
+    const div = document.createElement("div");
+    div.textContent = String(texto);
+    return div.innerHTML;
+  },
+
+  /**
+   * Crea un elemento DOM de forma segura, estableciendo su contenido de texto
+     * sin usar innerHTML para evitar XSS.
+   */
+  crearElemento(tag, opciones = {}) {
+    const el = document.createElement(tag);
+    if (opciones.clase) el.className = opciones.clase;
+    if (opciones.texto !== undefined) el.textContent = String(opciones.texto);
+    if (opciones.html) el.innerHTML = opciones.html;
+    if (opciones.atributos) {
+      for (const [clave, valor] of Object.entries(opciones.atributos)) {
+        el.setAttribute(clave, valor);
+      }
+    }
+    return el;
+  },
+
+  /**
+   * Obtiene un elemento DOM por id y lanza advertencia si no existe.
+   */
+  obtenerElemento(id) {
+    const el = document.getElementById(id);
+    if (!el) {
+      console.warn("[UI] Elemento no encontrado: #" + id);
+    }
+    return el;
+  },
+
+  /**
+   * Formatea un número con separadores de miles si es entero, o con un decimal si es flotante.
+   */
+  formatearNumero(valor) {
+    if (valor == null || valor === "") return "—";
+    const n = Number(valor);
+    if (!Number.isFinite(n)) return "—";
+    return n.toLocaleString("es-ES");
+  },
+
+  /**
+   * Normaliza el nombre de la comunidad autónoma para consistencia.
+   */
+  normalizarComunidad(municipio) {
+    return municipio.autonomousCommunity || municipio.comunidad || "—";
+  },
+
+  /**
+   * Normaliza el nombre de la provincia para consistencia.
+   */
+  normalizarProvincia(municipio) {
+    return municipio.province || municipio.provincia || "—";
+  },
+
+  // ---------- Navegación ----------
+
+  mostrarSeccion(id) {
+    document.querySelectorAll(".section").forEach(s => s.classList.remove("active"));
+    const sec = this.obtenerElemento("sec-" + id);
+    if (sec) sec.classList.add("active");
+
+    document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
+    const btn = document.querySelector('.nav-btn[data-section="' + id + '"]');
+    if (btn) btn.classList.add("active");
+  },
+
+  // ---------- Pantalla de batalla ----------
+
+  renderCabeceraBatalla(episodio) {
+    const el = this.obtenerElemento("episodio-num");
+    if (el) el.textContent = episodio;
+  },
+
+  // ---------- Animación tipo slot / ruleta ----------
+  /**
+   * Anima el nombre y los datos de un municipio como una ruleta/slot antes de mostrar el resultado final.
+   * Flujo secuencial:
+   *   1. Nombre: gira rápido a lento (aprox. 2 segundos)
+   *   2. SUE y BON: giran como ruleta lenta (aprox. 1.5 segundos)
+   *   3. Fuerza: se anima de 0 al valor final (aprox. 1 segundo)
+   *   POB y SUP se muestran fijos solo al finalizar (— durante la ruleta).
+   *
+   * Todos los valores definitivos (POB, SUP, SUE, BON, poder) provienen
+   * exclusivamente de `municipioFinal`. La animación solo usa valores aleatorios
+   * como efecto visual temporal durante el sorteo.
+   *
+   * @param {HTMLElement} elNombre - Elemento DOM donde se muestra el nombre
+   * @param {HTMLElement} elUbicacion - Elemento DOM de la ubicación
+   * @param {HTMLElement} elPoder - Elemento DOM del poder final
+   * @param {HTMLElement} elStats - Elemento DOM de las estadísticas (POB, SUP, SUE, BON)
+   * @param {object} municipioFinal - Municipio que se mostrará al final (con todos los datos)
+   * @param {Array} todosMunicipios - Lista de todos los municipios para mostrar nombres aleatorios durante la ruleta
+   * @param {Function} onFinish - Callback cuando termina toda la animación (una sola vez)
+   * @param {number} delayMs - Retraso adicional antes de finalizar (ms). B empieza junto a A pero termina más tarde.
+   */
+  animarSlotMunicipio(elNombre, elUbicacion, elPoder, elStats, municipioFinal, todosMunicipios, onFinish, delayMs = 0) {
+    // ========== PARÁMETROS DE NOMBRE (aprox. 2 segundos) ==========
+    const nombreIteraciones = 20;
+    const nombreIntervaloBase = 50;   // ms inicial (muy rápido)
+    const nombreIntervaloMax = 400;   // ms final (lento)
+
+    // ========== PARÁMETROS DE SUE/BON (aprox. 1.5 segundos) ==========
+    const sueBonIteraciones = 15;
+    const sueBonIntervaloBase = 80;   // ms inicial (rápido)
+    const sueBonIntervaloMax = 350;   // ms final (lento)
+
+    // ========== PARÁMETROS DE FUERZA (aprox. 1 segundo) ==========
+    const fuerzaSteps = 12;
+    const fuerzaIntervaloBase = 40;   // ms inicial (muy rápido)
+    const fuerzaIntervaloMax = 250;   // ms final (lento)
+
+    // Valores definitivos del municipio final (provenientes del motor de batalla)
+    const basePob = Number(municipioFinal.pobNorm) || 0;
+    const baseSup = Number(municipioFinal.supNorm) || 0;
+    const baseSue = Number(municipioFinal.sue) || 0;
+    const baseBon = Number(municipioFinal.bon) || 1.0;
+    const poderFinal = Number(municipioFinal.poderFinal) || 0;
+
+    // Lista de nombres para la ruleta visual
+    const nombresLista = (todosMunicipios || []).map(m => m.name);
+
+    // Estadísticas iniciales: todo oculto
+    elStats.innerHTML = `
+      <div class="stat"><div class="stat-valor">—</div><div class="stat-nombre">POB</div></div>
+      <div class="stat"><div class="stat-valor">—</div><div class="stat-nombre">SUP</div></div>
+      <div class="stat"><div class="stat-valor">—</div><div class="stat-nombre">SUE</div></div>
+      <div class="stat"><div class="stat-valor">—</div><div class="stat-nombre">BON</div></div>
+    `;
+
+    let nombreIter = 0;
+    let sueBonIter = 0;
+    let fuerzaActual = 0;
+    let nombreTimeout = null;
+    let sueBonTimeout = null;
+    let fuerzaTimeout = null;
+    let nombreTerminado = false;
+    let sueBonTerminado = false;
+    let fuerzaTerminada = false;
+    let finalizado = false; // Evitar ejecutar onFinish dos veces
+
+    // Función para finalizar todo cuando todo haya terminado
+    const finalizarTodo = () => {
+      if (!nombreTerminado || !sueBonTerminado || !fuerzaTerminada) return;
+      if (finalizado) return; // Garantizar que onFinish se ejecute una sola vez
+      finalizado = true;
+
+      // Mostrar datos definitivos del municipio final (valores reales de la batalla)
+      elNombre.textContent = municipioFinal.name || "—";
+      elUbicacion.textContent = `${municipioFinal.province || "—"}, ${municipioFinal.autonomousCommunity || "—"}`;
+
+      // Mostrar POB, SUP, SUE, BON fijos (definitivos del motor)
+      elStats.innerHTML = "";
+      const campos = [
+        { clave: "pobNorm", label: "POB" },
+        { clave: "supNorm", label: "SUP" },
+        { clave: "sue", label: "SUE" },
+        { clave: "bon", label: "BON", formato: v => "×" + v },
+      ];
+      campos.forEach(c => {
+        const el = document.createElement("div");
+        el.className = "stat";
+        const valor = c.formato ? c.formato(municipioFinal[c.clave]) : municipioFinal[c.clave];
+        el.innerHTML = `<div class="stat-valor">${valor !== undefined && valor !== null ? valor : "?"}</div>
+                        <div class="stat-nombre">${c.label}</div>`;
+        elStats.appendChild(el);
+      });
+
+      // Mostrar poder final
+      elPoder.textContent = poderFinal !== 0 ? poderFinal : "-";
+
+      // Llamar onFinish con el delay adicional (para B: más tarde que A)
+      if (onFinish) {
+        if (delayMs > 0) {
+          setTimeout(() => onFinish(), delayMs);
+        } else {
+          onFinish();
+        }
+      }
+    };
+
+    // ========== PASO 1: NOMBRE (20 iteraciones, 50ms → 400ms, easing cuadrático) ==========
+    const ejecutarNombre = () => {
+      if (nombreIter >= nombreIteraciones) {
+        nombreTerminado = true;
+        elNombre.textContent = municipioFinal.name || "—";
+        elUbicacion.textContent = `${municipioFinal.province || "—"}, ${municipioFinal.autonomousCommunity || "—"}`;
+        ejecutarSueBon();
+        return;
+      }
+
+      const progreso = nombreIter / nombreIteraciones;
+      const progresoCuadratico = progreso * progreso;
+      const intervaloActual = nombreIntervaloBase + progresoCuadratico * (nombreIntervaloMax - nombreIntervaloBase);
+
+      const nombreAleatorio = nombresLista[Math.floor(Math.random() * nombresLista.length)] || "—";
+      elNombre.textContent = nombreAleatorio;
+      elUbicacion.textContent = "";
+      elPoder.textContent = "-";
+
+      nombreIter++;
+      nombreTimeout = setTimeout(ejecutarNombre, intervaloActual);
+    };
+
+    // ========== PASO 2: SUE y BON (15 iteraciones, 80ms → 350ms, easing cuadrático) ==========
+    const ejecutarSueBon = () => {
+      if (sueBonIter >= sueBonIteraciones) {
+        sueBonTerminado = true;
+        ejecutarFuerza();
+        return;
+      }
+
+      const progreso = sueBonIter / sueBonIteraciones;
+      const progresoCuadratico = progreso * progreso;
+      const intervaloActual = sueBonIntervaloBase + progresoCuadratico * (sueBonIntervaloMax - sueBonIntervaloBase);
+
+      const sueAleatorio = Math.round(Math.random() * 100);
+      const bonAleatorio = [0.8, 0.9, 1.0, 1.1, 1.2, 1.5][Math.floor(Math.random() * 6)];
+
+      elStats.innerHTML = `
+        <div class="stat"><div class="stat-valor">${basePob}</div><div class="stat-nombre">POB</div></div>
+        <div class="stat"><div class="stat-valor">${baseSup}</div><div class="stat-nombre">SUP</div></div>
+        <div class="stat"><div class="stat-valor">${sueAleatorio}</div><div class="stat-nombre">SUE</div></div>
+        <div class="stat"><div class="stat-valor">×${bonAleatorio}</div><div class="stat-nombre">BON</div></div>
+      `;
+
+      sueBonIter++;
+      sueBonTimeout = setTimeout(ejecutarSueBon, intervaloActual);
+    };
+
+    // ========== PASO 3: FUERZA (12 pasos, 40ms → 250ms, easing exponencial) ==========
+    const ejecutarFuerza = () => {
+      if (fuerzaActual >= fuerzaSteps) {
+        fuerzaTerminada = true;
+        finalizarTodo();
+        return;
+      }
+
+      fuerzaActual++;
+      const progresoFuerza = fuerzaActual / fuerzaSteps;
+      const fuerzaIntervaloActual = fuerzaIntervaloBase + Math.pow(progresoFuerza, 2) * (fuerzaIntervaloMax - fuerzaIntervaloBase);
+      const fuerzaMostrar = Math.round((poderFinal * fuerzaActual) / fuerzaSteps * 10) / 10;
+      elPoder.textContent = fuerzaMostrar;
+
+      fuerzaTimeout = setTimeout(ejecutarFuerza, fuerzaIntervaloActual);
+    };
+
+    // Iniciar paso 1: nombre
+    nombreTimeout = setTimeout(ejecutarNombre, nombreIntervaloBase);
+  },
+
+  renderMunicipioCard(lado, municipio, estado) {
+    const pref = lado === "A" ? "a" : "b";
+    const card = this.obtenerElemento("card-" + pref);
+    const nombre = this.obtenerElemento("nombre-" + pref);
+    const ubicacion = this.obtenerElemento("ubicacion-" + pref);
+    const imagen = this.obtenerElemento("imagen-" + pref);
+    const poder = this.obtenerElemento("poder-" + pref);
+    const stats = this.obtenerElemento("estadisticas-" + pref);
+    const estadoEl = this.obtenerElemento("estado-" + pref);
+
+    if (!card || !nombre || !ubicacion || !imagen || !poder || !stats || !estadoEl) return;
+
+    // Reset clases
+    card.classList.remove("winner", "loser");
+    card.style.borderColor = "";
+    card.style.boxShadow = "";
+
+    nombre.textContent = municipio.name || "—";
+    ubicacion.textContent = `${this.normalizarProvincia(municipio) || "—"}, ${this.normalizarComunidad(municipio) || "—"}`;
+
+    // Poder final (puede venir como municipio.poder o municipio.poderFinal)
+    const poderValor = municipio.poderFinal !== undefined ? municipio.poderFinal : municipio.poder;
+    poder.textContent = poderValor !== undefined ? poderValor : "-";
+
+    // Imagen / escudo
+    imagen.className = "municipio-imagen";
+    imagen.innerHTML = "";
+    if (municipio.image) {
+      const img = document.createElement("img");
+      img.src = municipio.image;
+      img.alt = municipio.name || "";
+      imagen.classList.add("escut");
+      imagen.appendChild(img);
+    } else {
+      const ph = document.createElement("div");
+      ph.className = "placeholder-img";
+      ph.textContent = (municipio.name || "?").charAt(0).toUpperCase();
+      imagen.appendChild(ph);
+    }
+
+    // Estadísticas resumidas: POB, SUP, SUE, BON
+    stats.innerHTML = "";
+    const campos = [
+      { clave: "pobNorm", label: "POB" },
+      { clave: "supNorm", label: "SUP" },
+      { clave: "sue", label: "SUE" },
+      { clave: "bon", label: "BON", formato: v => "×" + v },
+    ];
+    campos.forEach(c => {
+      const el = document.createElement("div");
+      el.className = "stat";
+      const valor = c.formato ? c.formato(municipio[c.clave]) : municipio[c.clave];
+      el.innerHTML = `<div class="stat-valor">${this.escapeHtml(valor !== undefined ? valor : "?")}</div>
+                      <div class="stat-nombre">${this.escapeHtml(c.label)}</div>`;
+      stats.appendChild(el);
+    });
+
+    // Estado visual (ganador/perdedor)
+    // estado puede ser: 'ganador', 'perdedor', null (empate), undefined
+    const estadoFinal = estado || null;
+    estadoEl.className = "estado"; // reset base class
+    estadoEl.style.color = "";
+    estadoEl.style.textShadow = "";
+
+    if (estadoFinal === "ganador") {
+      estadoEl.textContent = "GANADOR";
+      estadoEl.classList.add("ganador");
+      card.classList.add("winner");
+      card.classList.remove("loser");
+    } else if (estadoFinal === "perdedor") {
+      estadoEl.textContent = "PERDEDOR";
+      estadoEl.classList.add("perdedor");
+      card.classList.add("loser");
+      card.classList.remove("winner");
+    } else {
+      estadoEl.textContent = "";
+      card.classList.remove("winner", "loser");
+    }
+  },
+
+  // ---------- Clasificación ----------
+
+  renderClasificacion(clasificacion, contenedorId, titulo) {
+    const contenedor = this.obtenerElemento(contenedorId);
+    if (!contenedor) return;
+
+    contenedor.innerHTML = "";
+
+    if (!clasificacion || clasificacion.length === 0) {
+      const vacío = this.crearElemento("p", {
+        clase: "vacio",
+        texto: "Sin datos.",
+      });
+      vacío.style.color = "var(--text-muted)";
+      vacío.style.padding = "20px";
+      contenedor.appendChild(vacío);
+      return;
+    }
+
+    const tabla = this.crearElemento("table", { clase: "tabla" });
+
+    const thead = document.createElement("thead");
+    thead.innerHTML = `
+      <tr>
+        <th>#</th>
+        <th>Municipio</th>
+        <th>Provincia</th>
+        <th>PJ</th>
+        <th>V</th>
+        <th>E</th>
+        <th>D</th>
+        <th>Pts</th>
+        <th>Poder</th>
+      </tr>
+    `;
+    tabla.appendChild(thead);
+
+    const tbody = document.createElement("tbody");
+    const fragmento = document.createDocumentFragment();
+
+    clasificacion.forEach((m, i) => {
+      const posClass = i === 0 ? "pos-1" : i === 1 ? "pos-2" : i === 2 ? "pos-3" : "";
+      const tr = document.createElement("tr");
+      tr.className = posClass;
+
+      const tdPos = document.createElement("td");
+      tdPos.innerHTML = "<strong>" + this.escapeHtml(m.posicion) + "</strong>";
+      tr.appendChild(tdPos);
+
+      const tdMun = document.createElement("td");
+      tdMun.innerHTML = "<strong>" + this.escapeHtml(m.nombre) + "</strong>" +
+        (m.provisional ? ' <span style="color:var(--text-muted);font-size:0.7rem;">(prov.)</span>' : "");
+      tr.appendChild(tdMun);
+
+      tr.appendChild(this.crearElemento("td", { texto: this.normalizarProvincia(m) }));
+      tr.appendChild(this.crearElemento("td", { texto: this.formatearNumero(m.partidosJugados) }));
+      tr.appendChild(this.crearElemento("td", { texto: this.formatearNumero(m.victorias) }));
+      tr.appendChild(this.crearElemento("td", { texto: this.formatearNumero(m.empates) }));
+      tr.appendChild(this.crearElemento("td", { texto: this.formatearNumero(m.derrotas) }));
+
+      const tdPts = document.createElement("td");
+      tdPts.innerHTML = "<strong>" + this.formatearNumero(m.puntos) + "</strong>";
+      tr.appendChild(tdPts);
+
+      tr.appendChild(this.crearElemento("td", { texto: this.formatearNumero(m.poder) }));
+
+      fragmento.appendChild(tr);
+    });
+
+    tbody.appendChild(fragmento);
+    tabla.appendChild(tbody);
+    contenedor.appendChild(tabla);
+  },
+
+  // ---------- Filtros territoriales ----------
+
+  renderFiltrosTerritoriales(municipios) {
+    const selComunidad = this.obtenerElemento("filtro-comunidad");
+    const selProvincia = this.obtenerElemento("filtro-provincia");
+    if (!selComunidad || !selProvincia) return;
+
+    // Guardar selección actual
+    const selComunidadActual = selComunidad.value;
+    const selProvinciaActual = selProvincia.value;
+
+    // Comunidades: únicas, ordenadas alfabéticamente
+    const comunidades = [...new Set((municipios || []).map(m => this.normalizarComunidad(m)))]
+      .filter(c => c && c !== "—")
+      .sort((a, b) => a.localeCompare(b));
+
+    // Provincias: únicas, ordenadas alfabéticamente
+    const provincias = [...new Set((municipios || []).map(m => this.normalizarProvincia(m)))]
+      .filter(p => p && p !== "—")
+      .sort((a, b) => a.localeCompare(b));
+
+    selComunidad.innerHTML = '<option value="todos">Todas las comunidades</option>';
+    comunidades.forEach(c => {
+      const opt = document.createElement("option");
+      opt.value = c;
+      opt.textContent = c;
+      if (c === selComunidadActual) opt.selected = true;
+      selComunidad.appendChild(opt);
+    });
+
+    selProvincia.innerHTML = '<option value="todos">Todas las provincias</option>';
+    provincias.forEach(p => {
+      const opt = document.createElement("option");
+      opt.value = p;
+      opt.textContent = p;
+      if (p === selProvinciaActual) opt.selected = true;
+      selProvincia.appendChild(opt);
+    });
+  },
+
+  // ---------- Lista de municipios ----------
+
+  renderListaMunicipios(municipios, contenedorId, filtroNombre, filtroComunidad, filtroProvincia) {
+    const contenedor = this.obtenerElemento(contenedorId);
+    if (!contenedor) return;
+
+    contenedor.innerHTML = "";
+
+    const lista = (municipios || []).filter(m => {
+      const coincideNombre = !filtroNombre ||
+        (m.nombre || "").toLowerCase().includes(filtroNombre.toLowerCase());
+      const coincideComunidad = !filtroComunidad || filtroComunidad === "todos" ||
+        this.normalizarComunidad(m) === filtroComunidad;
+      const coincideProvincia = !filtroProvincia || filtroProvincia === "todos" ||
+        this.normalizarProvincia(m) === filtroProvincia;
+      return coincideNombre && coincideComunidad && coincideProvincia;
+    });
+
+    lista.sort((a, b) => (a.nombre || "").localeCompare(b.nombre || ""));
+
+    if (lista.length === 0) {
+      const vacío = this.crearElemento("p", {
+        texto: "No se encontrados municipios.",
+      });
+      vacío.style.color = "var(--text-muted)";
+      vacío.style.padding = "20px";
+      contenedor.appendChild(vacío);
+      return;
+    }
+
+    const fragmento = document.createDocumentFragment();
+
+    lista.forEach(m => {
+      const item = document.createElement("div");
+      item.className = "municipio-item";
+
+      const info = document.createElement("div");
+      info.className = "municipio-info";
+
+      const nombreM = document.createElement("div");
+      nombreM.className = "nombre-m";
+      nombreM.textContent = m.nombre || "—";
+      info.appendChild(nombreM);
+
+      const ubicacionM = document.createElement("div");
+      ubicacionM.className = "ubicacion-m";
+      ubicacionM.textContent = `${this.normalizarProvincia(m) || "—"}, ${this.normalizarComunidad(m) || "—"}`;
+      info.appendChild(ubicacionM);
+
+      item.appendChild(info);
+
+      const chip = document.createElement("div");
+      chip.className = "poder-chip";
+      chip.textContent = this.formatearNumero(m.puntos !== undefined ? m.puntos : "—");
+      item.appendChild(chip);
+
+      fragmento.appendChild(item);
+    });
+
+    contenedor.appendChild(fragmento);
+  },
+
+  // ---------- Historial ----------
+
+  renderHistorial(historial, contenedorId) {
+    const contenedor = this.obtenerElemento(contenedorId);
+    if (!contenedor) return;
+
+    contenedor.innerHTML = "";
+
+    if (!historial || historial.length === 0) {
+      const vacío = this.crearElemento("p", {
+        texto: "Aún no hay batallas registradas.",
+      });
+      vacío.style.color = "var(--text-muted)";
+      vacío.style.padding = "20px";
+      contenedor.appendChild(vacío);
+      return;
+    }
+
+    const fragmento = document.createDocumentFragment();
+
+    // Mostrar los más recientes primero
+    [...historial].reverse().forEach(b => {
+      const item = document.createElement("div");
+      item.className = "historial-item";
+
+      const info = document.createElement("div");
+      info.className = "historial-info";
+
+      const lineaNombres = document.createElement("div");
+      const ganoA = b.ganador === 'A';
+      const ganoB = b.ganador === 'B';
+      const esEmpate = b.ganador === null;
+
+      const spanA = document.createElement("span");
+      spanA.textContent = b.municipioA ? b.municipioA.nombre : "—";
+      if (ganoA) spanA.className = "ganador-n";
+      lineaNombres.appendChild(spanA);
+
+      const separador = document.createElement("span");
+      separador.textContent = " — ";
+      separador.style.color = "var(--text-muted)";
+      lineaNombres.appendChild(separador);
+
+      const spanB = document.createElement("span");
+      spanB.textContent = b.municipioB ? b.municipioB.nombre : "—";
+      if (ganoB) spanB.className = "ganador-n";
+      lineaNombres.appendChild(spanB);
+
+      info.appendChild(lineaNombres);
+
+      // Fecha y provincias
+      let fechaTexto = "—";
+      try {
+        const fechaObj = new Date(b.fecha || b.semilla);
+        if (!isNaN(fechaObj.getTime())) {
+          fechaTexto = fechaObj.toLocaleString("es-ES");
+        }
+      } catch (e) {
+        // Fecha inválida, mantener "—"
+      }
+
+      const lineaMeta = document.createElement("div");
+      lineaMeta.style.fontSize = "0.75rem";
+      lineaMeta.style.color = "var(--text-muted)";
+      lineaMeta.style.marginTop = "4px";
+      lineaMeta.innerHTML =
+        this.escapeHtml(this.normalizarProvincia(b.municipioA || {})) +
+        " vs " +
+        this.escapeHtml(this.normalizarProvincia(b.municipioB || {})) +
+        " • " +
+        this.escapeHtml(fechaTexto);
+
+      if (b.sorpresa) {
+        const sorpresaSpan = document.createElement("span");
+        sorpresaSpan.style.color = "var(--accent)";
+        sorpresaSpan.style.fontWeight = "700";
+        sorpresaSpan.textContent = " ¡SORPRESA!";
+        lineaMeta.appendChild(sorpresaSpan);
+      }
+
+      info.appendChild(lineaMeta);
+      item.appendChild(info);
+
+      const episodioDiv = document.createElement("div");
+      episodioDiv.style.fontSize = "0.8rem";
+      episodioDiv.style.color = "var(--text-muted)";
+      episodioDiv.textContent = "Episodio " + (b.episodio || "");
+      item.appendChild(episodioDiv);
+
+      fragmento.appendChild(item);
+    });
+
+    contenedor.appendChild(fragmento);
+  },
+
+  // ---------- Estadísticas ----------
+
+  renderEstadisticas(stats, contenedorId) {
+    const contenedor = this.obtenerElemento(contenedorId);
+    if (!contenedor) return;
+
+    contenedor.innerHTML = "";
+
+    const tarjetas = [
+      { label: "Municipios", valor: stats.totalMunicipios },
+      { label: "Partidos disputados", valor: stats.totalPartidos },
+      { label: "Victorias", valor: stats.totalVictorias },
+      { label: "Empates", valor: stats.totalEmpates },
+      { label: "Derrotas", valor: stats.totalDerrotas },
+      { label: "Poder promedio", valor: stats.poderPromedio },
+      { label: "Sorpresas", valor: stats.sorpresas },
+      {
+        label: "Más victorias",
+        valor: stats.masVictorias
+          ? stats.masVictorias.nombre + " (" + stats.masVictorias.victorias + ")"
+          : "—",
+      },
+    ];
+
+    const fragmento = document.createDocumentFragment();
+
+    tarjetas.forEach(t => {
+      const card = document.createElement("div");
+      card.className = "stat-card";
+
+      const valorDiv = document.createElement("div");
+      valorDiv.className = "valor";
+      valorDiv.textContent = this.formatearNumero(t.valor);
+      card.appendChild(valorDiv);
+
+      const labelDiv = document.createElement("div");
+      labelDiv.className = "label";
+      labelDiv.textContent = t.label || "";
+      card.appendChild(labelDiv);
+
+      fragmento.appendChild(card);
+    });
+
+    contenedor.appendChild(fragmento);
+  },
+
+  // ---------- Configuración ----------
+
+  mostrarEstado(mensaje, tipo = "info") {
+    const el = this.obtenerElemento("estado-config");
+    if (!el) return;
+
+    el.textContent = mensaje;
+
+    // Colores centralizados según tipo
+    const colores = {
+      error: "var(--perdedor)",
+      ok: "var(--verde)",
+      info: "var(--text-muted)",
+    };
+    el.style.color = colores[tipo] || colores.info;
+  },
+};
+
+window.UI = UI;

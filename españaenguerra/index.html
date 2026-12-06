@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ESPAÑA EN GUERRA — Todos los municipios tienen algo que demostrar</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div class="app">
+    <!-- Navegación principal -->
+    <nav class="navbar">
+      <div class="logo">ESPAÑA EN GUERRA</div>
+      <div class="nav-desplegable">
+        <button class="btn-menu" id="btn-menu" title="Menú">☰</button>
+        <div class="menu-lista" id="menu-lista">
+          <button class="nav-btn active" data-section="batalla">Batalla</button>
+          <button class="nav-btn" data-section="clasificacion">Clasificación</button>
+          <button class="nav-btn" data-section="municipios">Municipios</button>
+          <button class="nav-btn" data-section="historial">Historial</button>
+          <button class="nav-btn" data-section="estadisticas">Estadísticas</button>
+          <button class="nav-btn" data-section="configuracion">Configuración</button>
+        </div>
+      </div>
+    </nav>
+
+    <!-- Pantalla: Batalla -->
+    <section id="sec-batalla" class="section active pantalla-batalla">
+      <header class="batalla-header">
+        <div class="header-top">
+          <button class="btn-iniciar" id="btn-iniciar" title="Iniciar batalla">▶</button>
+          <span class="episodio" id="episodio">Episodio <span id="episodio-num">0</span></span>
+        </div>
+        <div class="meta">
+        </div>
+      </header>
+
+      <main class="batalla-central">
+        <div class="municipio-card equipo-a" id="card-a">
+          <div class="municipio-header">
+            <h2 class="nombre" id="nombre-a">Municipio A</h2>
+            <span class="ubicacion" id="ubicacion-a">—</span>
+          </div>
+          <div class="municipio-imagen" id="imagen-a">
+            <div class="placeholder-img">?</div>
+          </div>
+          <div class="municipio-poder">
+            <span class="label">FUERZA</span>
+            <span class="valor" id="poder-a">0</span>
+          </div>
+          <div class="estadisticas" id="estadisticas-a"></div>
+          <div class="estado" id="estado-a"></div>
+        </div>
+
+        <div class="vs" id="vs">VS</div>
+
+        <div class="municipio-card equipo-b" id="card-b">
+          <div class="municipio-header">
+            <h2 class="nombre" id="nombre-b">Municipio B</h2>
+            <span class="ubicacion" id="ubicacion-b">—</span>
+          </div>
+          <div class="municipio-imagen" id="imagen-b">
+            <div class="placeholder-img">?</div>
+          </div>
+          <div class="municipio-poder">
+            <span class="label">FUERZA</span>
+            <span class="valor" id="poder-b">0</span>
+          </div>
+          <div class="estadisticas" id="estadisticas-b"></div>
+          <div class="estado" id="estado-b"></div>
+        </div>
+      </main>
+    </section>
+
+    <!-- Pantalla: Clasificación -->
+    <section id="sec-clasificacion" class="section">
+      <header class="seccion-header">
+        <h1>CLASIFICACIÓN</h1>
+        <div class="filtros-clasificacion">
+          <button class="filtro active" data-scope="nacional">Nacional</button>
+          <button class="filtro" data-scope="comunidad">Comunidad</button>
+          <button class="filtro" data-scope="provincia">Provincia</button>
+        </div>
+      </header>
+      <div class="clasificacion-tabla" id="clasificacion-contenido">
+        <!-- se rellena por JS -->
+      </div>
+    </section>
+
+    <!-- Pantalla: Municipios -->
+    <section id="sec-municipios" class="section">
+      <header class="seccion-header">
+        <h1>MUNICIPIOS</h1>
+        <div class="buscador-filtros">
+          <input type="text" id="buscador-municipios" placeholder="Buscar municipio..." />
+          <select id="filtro-comunidad"></select>
+          <select id="filtro-provincia"></select>
+        </div>
+      </header>
+      <div class="municipios-lista" id="municipios-contenido"></div>
+    </section>
+
+    <!-- Pantalla: Historial -->
+    <section id="sec-historial" class="section">
+      <header class="seccion-header">
+        <h1>HISTORIAL DE BATALLAS</h1>
+        <button class="btn-secundario" id="btn-limpiar-historial">Limpiar historial</button>
+      </header>
+      <div class="historial-lista" id="historial-contenido"></div>
+    </section>
+
+    <!-- Pantalla: Estadísticas -->
+    <section id="sec-estadisticas" class="section">
+      <header class="seccion-header">
+        <h1>ESTADÍSTICAS DE LA COMPETICIÓN</h1>
+      </header>
+      <div class="estadisticas-grid" id="estadisticas-contenido"></div>
+    </section>
+
+    <!-- Pantalla: Configuración -->
+    <section id="sec-configuracion" class="section">
+      <header class="seccion-header">
+        <h1>CONFIGURACIÓN</h1>
+      </header>
+      <div class="config-panel">
+        <div class="config-grupo">
+          <h3>Datos de la competición</h3>
+          <button class="btn-config" id="btn-exportar">Exportar datos (JSON)</button>
+          <button class="btn-config" id="btn-importar">Importar datos (JSON)</button>
+          <input type="file" id="input-importar" style="display:none;" accept=".json" />
+          <button class="btn-config btn-peligro" id="btn-reiniciar">Reiniciar competición</button>
+        </div>
+        <div class="config-grupo">
+          <h3>Municipios de muestra</h3>
+          <p class="config-nota">Añade o reemplaza el listado de municipios mediante JSON.</p>
+          <button class="btn-config" id="btn-recargar-municipios">Recargar municipios de muestra</button>
+        </div>
+        <div class="estado-config" id="estado-config"></div>
+      </div>
+    </section>
+  </div>
+
+  <script src="data/municipios.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/stats.js"></script>
+  <script src="js/battle.js"></script>
+  <script src="js/league.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
