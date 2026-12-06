@@ -177,6 +177,38 @@ const UI = {
     });
   },
 
+  renderImagenMunicipio(contenedor, municipio) {
+    if (!contenedor) return;
+
+    contenedor.className = "municipio-imagen";
+    contenedor.textContent = "";
+
+    if (municipio && municipio.image) {
+      const img = document.createElement("img");
+      img.src = municipio.image;
+      img.alt = municipio.name || "";
+      img.loading = "eager";
+      img.decoding = "async";
+      img.onerror = () => {
+        if (img.parentElement !== contenedor) return;
+        contenedor.className = "municipio-imagen";
+        contenedor.textContent = "";
+        const ph = document.createElement("div");
+        ph.className = "placeholder-img";
+        ph.textContent = (municipio.name || "?").charAt(0).toUpperCase();
+        contenedor.appendChild(ph);
+      };
+      contenedor.classList.add("escut");
+      contenedor.appendChild(img);
+      return;
+    }
+
+    const ph = document.createElement("div");
+    ph.className = "placeholder-img";
+    ph.textContent = ((municipio && municipio.name) || "?").charAt(0).toUpperCase();
+    contenedor.appendChild(ph);
+  },
+
   // ---------- Animación tipo slot / ruleta ----------
   /**
    * Anima el nombre y los datos de un municipio como una ruleta/slot antes de mostrar el resultado final.
@@ -194,13 +226,14 @@ const UI = {
    * @param {HTMLElement} elUbicacion - Elemento DOM de la ubicación
    * @param {HTMLElement} elPoder - Elemento DOM del poder final
    * @param {HTMLElement} elStats - Elemento DOM de las estadísticas (POB, SUP, SUE, BON)
+   * @param {HTMLElement} elImagen - Elemento donde se muestra el escudo durante la ruleta
    * @param {object} municipioFinal - Municipio que se mostrará al final (con todos los datos)
-   * @param {Array} todosMunicipios - Lista de todos los municipios para mostrar nombres aleatorios durante la ruleta
+   * @param {Array} todosMunicipios - Municipios candidatos para mostrar durante la ruleta
    * @param {Function} onFinish - Callback cuando termina toda la animación (una sola vez)
    * @param {number} delayMs - Retraso adicional antes de finalizar (ms). B empieza junto a A pero termina más tarde.
    * @param {Function} onSound - Callback de sincronización de sonido para los pasos y cierres de cada ruleta.
    */
-  animarSlotMunicipio(elNombre, elUbicacion, elPoder, elStats, municipioFinal, todosMunicipios, onFinish, delayMs = 0, onSound = null) {
+  animarSlotMunicipio(elNombre, elUbicacion, elPoder, elStats, elImagen, municipioFinal, todosMunicipios, onFinish, delayMs = 0, onSound = null) {
     // ========== PARÁMETROS DE NOMBRE (aprox. 2 segundos) ==========
     const nombreIteraciones = 20;
     const nombreIntervaloBase = 50;   // ms inicial (muy rápido)
@@ -226,7 +259,7 @@ const UI = {
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     // Lista de nombres para la ruleta visual
-    const nombresLista = (todosMunicipios || []).map(m => m.name);
+    const municipiosLista = todosMunicipios || [];
 
     // Estadísticas iniciales: todo oculto
     this.renderEstadisticasBatalla(elStats, {});
@@ -251,6 +284,7 @@ const UI = {
       // Mostrar datos definitivos del municipio final (valores reales de la batalla)
       elNombre.textContent = municipioFinal.name || "—";
       elUbicacion.textContent = `${municipioFinal.province || "—"}, ${municipioFinal.autonomousCommunity || "—"}`;
+      this.renderImagenMunicipio(elImagen, municipioFinal);
 
       // Mostrar POB, SUP, SUE, BON fijos (definitivos del motor)
       this.renderEstadisticasBatalla(elStats, municipioFinal);
@@ -282,6 +316,7 @@ const UI = {
         nombreTerminado = true;
         elNombre.textContent = municipioFinal.name || "—";
         elUbicacion.textContent = `${municipioFinal.province || "—"}, ${municipioFinal.autonomousCommunity || "—"}`;
+        this.renderImagenMunicipio(elImagen, municipioFinal);
         if (onSound) onSound("fijar", "municipios");
         ejecutarSueBon();
         return;
@@ -291,10 +326,11 @@ const UI = {
       const progresoCuadratico = progreso * progreso;
       const intervaloActual = nombreIntervaloBase + progresoCuadratico * (nombreIntervaloMax - nombreIntervaloBase);
 
-      const nombreAleatorio = nombresLista[Math.floor(Math.random() * nombresLista.length)] || "—";
-      elNombre.textContent = nombreAleatorio;
+      const municipioAleatorio = municipiosLista[Math.floor(Math.random() * municipiosLista.length)];
+      elNombre.textContent = (municipioAleatorio && municipioAleatorio.name) || "—";
       elUbicacion.textContent = "";
       elPoder.textContent = "-";
+      this.renderImagenMunicipio(elImagen, municipioAleatorio);
       if (onSound) onSound("paso", "municipios", intervaloActual);
 
       nombreIter++;
@@ -376,32 +412,7 @@ const UI = {
     const poderValor = municipio.poderFinal !== undefined ? municipio.poderFinal : municipio.poder;
     poder.textContent = poderValor !== undefined ? poderValor : "-";
 
-    // Imagen / escudo
-    imagen.className = "municipio-imagen";
-    imagen.innerHTML = "";
-    if (municipio.image) {
-      const img = document.createElement("img");
-      img.src = municipio.image;
-      img.alt = municipio.name || "";
-      img.loading = "eager";
-      img.decoding = "async";
-      img.onerror = () => {
-        if (img.parentElement !== imagen) return;
-        imagen.className = "municipio-imagen";
-        imagen.innerHTML = "";
-        const ph = document.createElement("div");
-        ph.className = "placeholder-img";
-        ph.textContent = (municipio.name || "?").charAt(0).toUpperCase();
-        imagen.appendChild(ph);
-      };
-      imagen.classList.add("escut");
-      imagen.appendChild(img);
-    } else {
-      const ph = document.createElement("div");
-      ph.className = "placeholder-img";
-      ph.textContent = (municipio.name || "?").charAt(0).toUpperCase();
-      imagen.appendChild(ph);
-    }
+    this.renderImagenMunicipio(imagen, municipio);
 
     this.renderEstadisticasBatalla(stats, municipio);
 

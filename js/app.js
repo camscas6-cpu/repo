@@ -526,7 +526,7 @@
 
     // Animación slot: ambos empiezan al mismo tiempo, B termina 1.5s después
     UI.animarSlotMunicipio(
-      nombreA, ubicacionA, poderA, statsA,
+      nombreA, ubicacionA, poderA, statsA, imagenA,
       municipioParaBatallaUI(batalla.municipioA),
       municipiosBase,
       () => {
@@ -538,7 +538,7 @@
     );
 
     UI.animarSlotMunicipio(
-      nombreB, ubicacionB, poderB, statsB,
+      nombreB, ubicacionB, poderB, statsB, imagenB,
       municipioParaBatallaUI(batalla.municipioB),
       municipiosBase,
       () => {
