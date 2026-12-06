@@ -1,0 +1,563 @@
+/* ============================================================
+   ESPAÑA EN GUERRA — Estilos
+   Enfoque Mobile-First (diseñado para móvil y TikTok 9:16)
+   Escritorio se adapta mediante media queries
+   ============================================================ */
+
+:root {
+  --bg: #111827;
+  --panel: #131720;
+  --panel-hover: #1b212d;
+  --border: #2a3342;
+  --text: #e8eaed;
+  --text-muted: #9aa3b2;
+  --accent: #F1BF00;
+  --accent-glow: rgba(241, 191, 0, 0.35);
+  --ganador: #39E66B;
+  --perdedor: #ff4d6d;
+  --empate: #fcc419;
+  --vs: #ff4d6d;
+  --verde: #2ecc71;
+  --rojo: #e74c3c;
+}
+
+/* ---------- Reset y base mobile-first ---------- */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  height: 100vh;
+  height: -webkit-fill-available;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, 'Noto Sans', sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  max-height: 100vh;
+  width: 100vw;
+}
+
+/* ---------- Navbar ---------- */
+.navbar {
+  display: flex;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 12px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+  z-index: 100;
+  position: sticky;
+  top: 0;
+  width: 100%;
+}
+
+.logo {
+  font-weight: 900;
+  font-size: 1rem;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  color: var(--accent);
+  line-height: 1.2;
+  max-width: 100%;
+  white-space: normal;
+  background: linear-gradient(90deg, #F1BF00, #AA151B);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  text-shadow: 0 0 10px rgba(241, 191, 0, 0.5);
+}
+
+/* Desplegable de navegación */
+.nav-desplegable {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.btn-menu {
+  background: transparent;
+  color: var(--accent);
+  border: none;
+  padding: 6px;
+  font-size: 1.4rem;
+  font-weight: 900;
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.btn-menu:hover { opacity: 0.9; }
+
+.menu-lista {
+  display: none;
+  position: absolute;
+  top: 100%;
+  right: 0;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.4);
+  z-index: 200;
+  min-width: 170px;
+  margin-top: 6px;
+}
+
+.menu-lista.abierto {
+  display: block;
+  flex-direction: column;
+}
+
+.menu-lista .nav-btn {
+  width: 100%;
+  text-align: left;
+  padding: 10px 14px;
+  border: none;
+  border-bottom: 1px solid var(--border);
+  margin: 0;
+  font-size: 0.85rem;
+  background: transparent;
+  color: var(--text);
+}
+
+.menu-lista .nav-btn:last-child { border-bottom: none; }
+.menu-lista .nav-btn:hover { background: var(--panel-hover); color: var(--accent); }
+.menu-lista .nav-btn.active { background: var(--accent); color: #fff; }
+
+/* ---------- Secciones ---------- */
+.section {
+  display: none;
+  flex: 1;
+  padding: 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.section.active { display: flex; flex-direction: column; }
+
+.seccion-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.seccion-header h1 {
+  font-size: 1.35rem;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--accent);
+}
+
+/* ============================================================
+   PANTALLA DE BATALLA — Mobile-First 9:16 (optimizada TikTok)
+   ============================================================ */
+.pantalla-batalla {
+  padding: 0;
+  height: 100vh;
+  max-height: 100vh;
+  overflow: hidden;
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: stretch;
+  position: relative;
+}
+
+.pantalla-batalla::before {
+  content: "";
+  position: absolute;
+  top: -10%; left: 50%;
+  width: 70vw; height: 70vw;
+  background: radial-gradient(circle, var(--accent-glow), transparent 70%);
+  transform: translateX(-50%);
+  z-index: 0;
+  pointer-events: none;
+}
+
+.pantalla-batalla > * { position: relative; z-index: 1; }
+
+/* Header de batalla */
+.batalla-header {
+  width: 100%;
+  padding: 4px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 0px;
+  align-items: flex-start;
+  border-bottom: 1px solid var(--border);
+  background: rgba(9, 11, 16, 0.85);
+}
+
+.header-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+}
+
+.btn-iniciar {
+  background: transparent;
+  color: #fff;
+  border: none;
+  padding: 4px;
+  font-size: 0.9rem;
+  font-weight: 900;
+  border-radius: 0;
+  cursor: pointer;
+  transition: opacity 0.1s;
+  width: auto;
+  height: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+.btn-iniciar:hover { opacity: 0.7; }
+.btn-iniciar:active { transform: scale(0.92); }
+
+.episodio {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--accent);
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  white-space: nowrap;
+}
+
+.meta {
+  display: flex;
+  gap: 12px;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  width: 100%;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 4px;
+}
+
+/* Zona central de batalla */
+.batalla-central {
+  flex: 1;
+  width: 100%;
+  max-width: 430px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 14px 10px;
+  position: relative;
+}
+
+.municipio-card {
+  width: 100%;
+  max-width: 300px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s;
+  position: relative;
+}
+
+.municipio-card.winner {
+  border-color: var(--ganador);
+  box-shadow: 0 0 32px var(--ganador);
+  background: linear-gradient(135deg, rgba(0,242,255,0.08) 0%, rgba(19,23,32,1) 100%);
+}
+
+.municipio-card.loser {
+  border-color: var(--border);
+  box-shadow: none;
+  background: var(--panel);
+}
+
+.municipio-header { margin-bottom: 8px; }
+
+.nombre {
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: var(--text);
+  line-height: 1.2;
+}
+
+.ubicacion {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  margin-top: 3px;
+  line-height: 1.3;
+}
+
+.municipio-imagen {
+  width: calc(100% - 4px); aspect-ratio: 4 / 2;
+  min-height: 96px;
+  border-radius: 10px;
+  border: 2px solid var(--border);
+  background: #1f2633;
+  display: flex; align-items: center; justify-content: center;
+  margin-bottom: 10px; overflow: hidden; position: relative;
+}
+
+.municipio-imagen img { width: 100%; height: 100%; object-fit: cover; display: none; }
+.municipio-imagen .placeholder-img { font-size: 1.75rem; color: var(--text-muted); display: flex; font-weight: 800; }
+.municipio-imagen.escut img { display: block; }
+.municipio-imagen.escut .placeholder-img { display: none; }
+
+.municipio-poder {
+  margin: 10px 0 6px 0;
+}
+
+.municipio-poder .label {
+  font-size: 0.62rem;
+  text-transform: uppercase; letter-spacing: 1.2px;
+  color: var(--text-muted);
+}
+
+.municipio-poder .valor {
+  font-size: 1.7rem;
+  font-weight: 900;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.estadisticas {
+  display: flex; justify-content: center; gap: 6px;
+  width: 120%; margin-bottom: 8px; flex-wrap: wrap;
+}
+
+.stat {
+  background: var(--panel-hover);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 4px 6px;
+  min-width: 48px; text-align: center;
+}
+
+.stat .stat-valor { font-weight: 800; font-size: 0.8rem; color: var(--text); }
+.stat .stat-nombre { font-size: 0.5rem; text-transform: uppercase; color: var(--text-muted); margin-top: 2px; }
+
+.estado {
+  font-size: 0.75rem;
+  font-weight: 900;
+  text-transform: uppercase; letter-spacing: 1px;
+  margin-top: 6px;
+  white-space: nowrap;
+  opacity: 0; transition: opacity 0.3s ease;
+}
+
+.estado.ganador {
+  color: var(--ganador);
+  text-shadow: 0 0 8px var(--ganador);
+  opacity: 1;
+}
+.estado.perdedor {
+  color: var(--perdedor);
+  text-shadow: 0 0 8px var(--perdedor);
+  opacity: 1;
+}
+
+/* VS central */
+.vs {
+  font-size: 2rem;
+  font-weight: 900;
+  color: var(--vs);
+  text-transform: uppercase; letter-spacing: 3px;
+  text-shadow: 0 0 16px var(--accent-glow);
+  margin: 10px 0;
+  user-select: none; line-height: 1;
+}
+
+/* ============================================================
+   Pantallas generales — Móvil
+   ============================================================ */
+.filtros-clasificacion, .buscador-filtros {
+  display: flex; gap: 8px; align-items: center;
+  flex-wrap: wrap; width: 100%;
+}
+
+.filtro {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  padding: 8px 12px; border-radius: 8px;
+  font-size: 0.72rem; font-weight: 700;
+  text-transform: uppercase; cursor: pointer;
+  white-space: nowrap; min-height: 36px; flex-shrink: 0;
+}
+.filtro.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+input, select {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 10px 12px; border-radius: 8px;
+  font-size: 0.9rem;
+  min-height: 44px; width: 100%; max-width: 260px;
+}
+
+/* Clasificación — Tabla */
+.clasificacion-tabla { width: 100%; overflow-x: auto; }
+.tabla {
+  width: 100%; border-collapse: collapse;
+  background: var(--panel); border: 1px solid var(--border);
+  border-radius: 10px; overflow: hidden; font-size: 0.78rem;
+}
+.tabla th, .tabla td { padding: 8px 10px; text-align: left; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.tabla th {
+  background: rgba(255,77,109,0.15);
+  color: var(--accent); font-size: 0.62rem;
+  text-transform: uppercase; letter-spacing: 1px;
+  position: sticky; top: 0; z-index: 2;
+}
+.tabla tr:hover { background: var(--panel-hover); }
+.tabla tr.pos-1 td { border-left: 4px solid var(--ganador); }
+.tabla tr.pos-2 td { border-left: 4px solid var(--perdedor); }
+.tabla tr.pos-3 td { border-left: 4px solid var(--empate); }
+
+/* Municipios — Lista de tarjetas */
+.municipios-lista, .historial-lista, .estadisticas-grid { display: grid; gap: 12px; }
+
+.municipio-item {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px;
+  display: flex; justify-content: space-between; align-items: center;
+  min-height: 56px;
+}
+
+.municipio-info .nombre-m { font-weight: 700; font-size: 0.92rem; }
+.municipio-info .ubicacion-m { font-size: 0.72rem; color: var(--text-muted); }
+
+.poder-chip {
+  background: #1f2633;
+  border: 1px solid var(--border);
+  padding: 5px 10px; border-radius: 20px;
+  font-weight: 800; font-variant-numeric: tabular-nums; font-size: 0.82rem;
+}
+
+/* Historial */
+.historial-item {
+  background: var(--panel); border: 1px solid var(--border);
+  border-radius: 10px; padding: 10px 14px;
+  display: flex; justify-content: space-between; align-items: center;
+  flex-direction: column; gap: 8px;
+}
+.historial-info { text-align: left; width: 100%; }
+.historial-info .ganador-n { color: var(--ganador); font-weight: 700; }
+.historial-info .perdedor-n { color: var(--perdedor); font-weight: 700; }
+.historial-info > div:first-child {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 0.88rem; margin-bottom: 4px;
+}
+.historial-info > div:first-child span {
+  font-size: 0.82rem; color: var(--text-muted);
+}
+.historial-item > div:last-child { font-size: 0.68rem; color: var(--text-muted); }
+
+/* Estadísticas — Grid */
+.estadisticas-grid { grid-template-columns: repeat(2, 1fr); }
+.stat-card {
+  background: var(--panel); border: 1px solid var(--border);
+  border-radius: 12px; padding: 14px; text-align: center;
+}
+.stat-card .valor { font-size: 1.5rem; font-weight: 900; color: var(--accent); margin-bottom: 4px; }
+.stat-card .label { font-size: 0.68rem; color: var(--text-muted); text-transform: uppercase; }
+
+/* Configuración */
+.config-panel { display: grid; gap: 16px; }
+.config-grupo {
+  background: var(--panel); border: 1px solid var(--border);
+  border-radius: 12px; padding: 14px;
+}
+.config-grupo h3 {
+  margin-bottom: 10px; color: var(--accent);
+  text-transform: uppercase; font-size: 0.78rem; letter-spacing: 1px;
+}
+.config-nota { font-size: 0.72rem; color: var(--text-muted); margin-bottom: 12px; line-height: 1.4; }
+
+.btn-config, .btn-secundario {
+  background: var(--panel); border: 1px solid var(--border);
+  color: var(--text); padding: 10px 16px; border-radius: 8px;
+  font-size: 0.82rem; cursor: pointer; margin-right: 8px; min-height: 40px; white-space: nowrap;
+}
+.btn-config:hover, .btn-secundario:hover { border-color: var(--accent); color: var(--accent); }
+.btn-peligro { color: var(--perdedor); }
+.btn-peligro:hover { border-color: var(--perdedor); color: var(--perdedor); }
+
+.estado-config {
+  font-size: 0.72rem; color: var(--text-muted);
+  margin-top: 8px; min-height: 1.2em;
+}
+
+/* ---------- Utilidades ---------- */
+.oculto { display: none !important; }
+
+/* ============================================================
+   Escritorio (min-width: 768px)
+   ============================================================ */
+@media (min-width: 768px) {
+  .navbar { padding: 10px 16px; }
+  .logo { font-size: 1.25rem; }
+  .nav-desplegable { display: none; } /* en escritorio se podría mostrar los botones directo */
+  .seccion-header { flex-wrap: nowrap; }
+  .seccion-header h1 { font-size: 1.6rem; }
+
+  .batalla-central { max-width: 600px; padding: 28px 20px; }
+  .municipio-card { max-width: 300px; padding: 18px; }
+  .municipio-imagen .placeholder-img { font-size: 2.6rem; }
+  .vs { font-size: 3rem; margin: 18px 0; }
+  .estadisticas { gap: 14px; }
+  .stat { min-width: 64px; padding: 6px 10px; }
+  .stat .stat-valor { font-size: 1rem; }
+  .stat .stat-nombre { font-size: 0.65rem; }
+  .municipio-poder .valor { font-size: 2.2rem; }
+  .mensaje { font-size: 1.3rem; }
+
+  .estadisticas-grid { grid-template-columns: repeat(4, 1fr); }
+  .stat-card .valor { font-size: 2rem; }
+  .stat-card .label { font-size: 0.8rem; }
+
+  .buscador-filtros input, .buscador-filtros select { max-width: none; width: auto; min-width: 180px; }
+  .config-panel { grid-template-columns: 1fr 1fr; }
+}
+
+/* ---------- Tablet ---------- */
+@media (min-width: 481px) and (max-width: 767px) {
+  .estadisticas-grid { grid-template-columns: repeat(2, 1fr); }
+  .config-panel { grid-template-columns: 1fr; }
+}
+
+/* ---------- Pantallas muy pequeñas ---------- */
+@media (max-width: 360px) {
+  .seccion-header h1 { font-size: 1.2rem; }
+  .municipio-card { max-width: 300px; padding: 14px; }
+  .municipio-imagen .placeholder-img { font-size: 2.6rem; }
+  .vs { font-size: 1.8rem; }
+  .municipio-poder .valor { font-size: 1.5rem; }
+  .estadisticas { gap: 6px; }
+  .stat { min-width: 48px; padding: 4px 6px; }
+}
+
+button, input, select, a { touch-action: manipulation; }
