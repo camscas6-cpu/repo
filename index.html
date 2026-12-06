@@ -4,14 +4,32 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ESPAÑA EN GUERRA — Todos los municipios tienen algo que demostrar</title>
+  <meta name="description" content="Enfrenta municipios de España en batallas de fuerza y estadísticas." />
+  <meta name="theme-color" content="#131720" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="España en Guerra" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="icons/icon-192.png" type="image/png" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
   <div class="app">
     <!-- Navegación principal -->
     <nav class="navbar">
-      <div class="logo">ESPAÑA EN GUERRA</div>
+      <div class="marca">
+        <div class="logo">ESPAÑA EN GUERRA</div>
+        <div class="episodio-info">
+          <span class="episodio" id="episodio">Episodio <span id="episodio-num">1</span></span>
+          <span class="batalla-progreso" id="batalla-progreso">Batalla 1/3</span>
+        </div>
+      </div>
       <div class="nav-desplegable">
+        <button class="btn-iniciar" id="btn-iniciar" type="button" aria-label="Iniciar nueva batalla" aria-busy="false">
+          <span aria-hidden="true">▶</span>
+        </button>
         <button class="btn-menu" id="btn-menu" title="Menú">☰</button>
         <div class="menu-lista" id="menu-lista">
           <button class="nav-btn active" data-section="batalla">Batalla</button>
@@ -26,15 +44,6 @@
 
     <!-- Pantalla: Batalla -->
     <section id="sec-batalla" class="section active pantalla-batalla">
-      <header class="batalla-header">
-        <div class="header-top">
-          <button class="btn-iniciar" id="btn-iniciar" title="Iniciar batalla">▶</button>
-          <span class="episodio" id="episodio">Episodio <span id="episodio-num">0</span></span>
-        </div>
-        <div class="meta">
-        </div>
-      </header>
-
       <main class="batalla-central">
         <div class="municipio-card equipo-a" id="card-a">
           <div class="municipio-header">
@@ -52,7 +61,8 @@
           <div class="estado" id="estado-a"></div>
         </div>
 
-        <div class="vs" id="vs">VS</div>
+        <div class="vs">VS</div>
+        <div class="sr-only" id="resultado-batalla-a11y" role="status" aria-live="polite" aria-atomic="true"></div>
 
         <div class="municipio-card equipo-b" id="card-b">
           <div class="municipio-header">
@@ -125,6 +135,12 @@
       <div class="config-panel">
         <div class="config-grupo">
           <h3>Datos de la competición</h3>
+          <label for="input-episodio">Número de episodio</label>
+          <input type="number" id="input-episodio" min="1" step="1" inputmode="numeric" />
+          <p class="config-nota">Se aplicará a la próxima batalla y conservará el progreso actual de 3 batallas.</p>
+          <button class="btn-config" id="btn-guardar-episodio">Guardar episodio</button>
+          <p class="config-nota">Limpia la pantalla y reinicia el contador a 0; la próxima batalla será 1/3. No borra el historial ni la clasificación.</p>
+          <button class="btn-config" id="btn-limpiar-pantalla-batalla">Limpiar pantalla de batalla</button>
           <button class="btn-config" id="btn-exportar">Exportar datos (JSON)</button>
           <button class="btn-config" id="btn-importar">Importar datos (JSON)</button>
           <input type="file" id="input-importar" style="display:none;" accept=".json" />
@@ -132,8 +148,23 @@
         </div>
         <div class="config-grupo">
           <h3>Municipios de muestra</h3>
-          <p class="config-nota">Añade o reemplaza el listado de municipios mediante JSON.</p>
+          <p class="config-nota" id="resumen-municipios">Añade o reemplaza el listado de municipios mediante JSON.</p>
           <button class="btn-config" id="btn-recargar-municipios">Recargar municipios de muestra</button>
+        </div>
+        <div class="config-grupo">
+          <h3>Créditos de imágenes</h3>
+          <p class="config-nota">No aparecen sobre las fotos durante la batalla. Descarga las atribuciones si vas a publicar el vídeo.</p>
+          <button class="btn-config" id="btn-descargar-creditos">Descargar atribuciones</button>
+        </div>
+        <div class="config-grupo">
+          <h3>Grabación vertical</h3>
+          <p class="config-nota">Centra la app en un marco 9:16 y reserva espacio para los controles de TikTok. Para salir, vuelve aquí desde el menú.</p>
+          <button class="btn-config" id="btn-modo-grabacion" type="button" aria-pressed="false">Activar modo de grabación 9:16</button>
+        </div>
+        <div class="config-grupo">
+          <h3>Sonido</h3>
+          <p class="config-nota">Efectos para los botones, el sorteo y el resultado de cada batalla.</p>
+          <button class="btn-config" id="btn-sonidos" type="button" aria-pressed="true">Desactivar efectos de sonido</button>
         </div>
         <div class="estado-config" id="estado-config"></div>
       </div>
@@ -141,11 +172,20 @@
   </div>
 
   <script src="data/municipios.js"></script>
+  <script src="data/municipios-pequenos.js"></script>
   <script src="js/storage.js"></script>
   <script src="js/stats.js"></script>
   <script src="js/battle.js"></script>
   <script src="js/league.js"></script>
   <script src="js/ui.js"></script>
+  <script src="js/sonidos.js"></script>
   <script src="js/app.js"></script>
+  <script>
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("./service-worker.js").catch((error) => {
+        console.error("No se pudo registrar el service worker:", error);
+      });
+    }
+  </script>
 </body>
 </html>

@@ -1,76 +1,123 @@
 // ============================================================
-// ESPAÑA EN GUERRA — Datos de municipios (muestra funcional)
+// ESPAÑA EN GUERRA — Datos verificados de municipios (muestra)
 // ============================================================
-// NOTA: Este es un listado de MUESTRA con municipios reales
-// seleccionados de distintas comunidades autónomas y provincias.
-// Los datos de POB (población) y SUP (superficie) son valores
-// provisionales basados en referencias públicas aproximadas.
-// Posteriormente se pueden importar miles de municipios mediante JSON/CSV.
+// Población: INE, cifras oficiales del padrón a 1 de enero de 2026.
+// Superficie: Wikidata (P2046), expresada en km².
+// Escudos municipales: Wikimedia Commons; se conserva la ficha de cada archivo.
 
 const MUNICIPIOS_MUESTRA = [
   // Cataluña
   {
-    id: "08001",
+    id: "08019",
     name: "Barcelona",
     province: "Barcelona",
     autonomousCommunity: "Cataluña",
-    population: 1664182,
-    surface: 101.9,
-    provisional: true
+    population: 1729553,
+    surface: 101.3,
+    populationYear: 2026,
+    populationSource: "https://www.ine.es/jaxiT3/Tabla.htm?t=2861",
+    surfaceSource: "https://www.wikidata.org/wiki/Q1492",
+    image: "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/29/Coat_of_Arms_of_Barcelona.svg/960px-Coat_of_Arms_of_Barcelona.svg.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    imageCredit: "This vector image includes elements that have been taken or adapted from this file:",
+    imageLicense: "CC BY-SA 3.0",
+    imageSource: "https://commons.wikimedia.org/wiki/File:Coat_of_Arms_of_Barcelona.svg",
+    provisional: false
   },
   {
-    id: "08127",
+    id: "08076",
     name: "Esparreguera",
     province: "Barcelona",
     autonomousCommunity: "Cataluña",
-    population: 13500,
-    surface: 13.5,
-    provisional: true
+    population: 22865,
+    surface: 27.4,
+    populationYear: 2026,
+    populationSource: "https://www.ine.es/jaxiT3/Tabla.htm?t=2861",
+    surfaceSource: "https://www.wikidata.org/wiki/Q15620",
+    image: "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f8/Escut_d%27Esparreguera.svg/960px-Escut_d%27Esparreguera.svg.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    imageCredit: "Xavigivax",
+    imageLicense: "CC BY-SA 4.0",
+    imageSource: "https://commons.wikimedia.org/wiki/File:Escut_d%27Esparreguera.svg",
+    provisional: false
   },
   {
-    id: "08209",
+    id: "08279",
     name: "Terrassa",
     province: "Barcelona",
     autonomousCommunity: "Cataluña",
-    population: 225000,
+    population: 235996,
     surface: 70.2,
-    provisional: true
+    populationYear: 2026,
+    populationSource: "https://www.ine.es/jaxiT3/Tabla.htm?t=2861",
+    surfaceSource: "https://www.wikidata.org/wiki/Q13939",
+    image: "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/ba/Escut_de_Terrassa.svg/960px-Escut_de_Terrassa.svg.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    imageCredit: "Joan M. Borràs ( ebrenc )",
+    imageLicense: "CC BY-SA 2.5",
+    imageSource: "https://commons.wikimedia.org/wiki/File:Escut_de_Terrassa.svg",
+    provisional: false
   },
   {
-    id: "08189",
+    id: "08187",
     name: "Sabadell",
     province: "Barcelona",
     autonomousCommunity: "Cataluña",
-    population: 210000,
+    population: 228476,
     surface: 37.8,
-    provisional: true
+    populationYear: 2026,
+    populationSource: "https://www.ine.es/jaxiT3/Tabla.htm?t=2861",
+    surfaceSource: "https://www.wikidata.org/wiki/Q12258",
+    image: "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/98/Escut_de_Sabadell.svg/960px-Escut_de_Sabadell.svg.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    imageCredit: "Xavi Garcia",
+    imageLicense: "CC BY-SA 3.0",
+    imageSource: "https://commons.wikimedia.org/wiki/File:Escut_de_Sabadell.svg",
+    provisional: false
   },
   {
-    id: "43020",
+    id: "43148",
     name: "Tarragona",
     province: "Tarragona",
     autonomousCommunity: "Cataluña",
-    population: 135000,
-    surface: 62.0,
-    provisional: true
+    population: 145896,
+    surface: 57.9,
+    populationYear: 2026,
+    populationSource: "https://www.ine.es/jaxiT3/Tabla.htm?t=2900",
+    surfaceSource: "https://www.wikidata.org/wiki/Q15088",
+    image: "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c3/Escut_de_Tarragona.svg/960px-Escut_de_Tarragona.svg.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    imageCredit: "Ebrenc ( ca )",
+    imageLicense: "CC BY-SA 2.5",
+    imageSource: "https://commons.wikimedia.org/wiki/File:Escut_de_Tarragona.svg",
+    provisional: false
   },
   {
     id: "25120",
     name: "Lleida",
     province: "Lleida",
     autonomousCommunity: "Cataluña",
-    population: 140000,
-    surface: 211.9,
-    provisional: true
+    population: 148485,
+    surface: 212.3,
+    populationYear: 2026,
+    populationSource: "https://www.ine.es/jaxiT3/Tabla.htm?t=2878",
+    surfaceSource: "https://www.wikidata.org/wiki/Q15090",
+    image: "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c4/Escut_her%C3%A0ldic_de_Lleida.svg/960px-Escut_her%C3%A0ldic_de_Lleida.svg.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    imageCredit: "This vector image includes elements that have been taken or adapted from this file:",
+    imageLicense: "CC BY-SA 4.0",
+    imageSource: "https://commons.wikimedia.org/wiki/File:Escut_her%C3%A0ldic_de_Lleida.svg",
+    provisional: false
   },
   {
-    id: "17091",
+    id: "17079",
     name: "Girona",
     province: "Girona",
     autonomousCommunity: "Cataluña",
-    population: 100000,
-    surface: 14.2,
-    provisional: true
+    population: 109229,
+    surface: 39.1,
+    populationYear: 2026,
+    populationSource: "https://www.ine.es/jaxiT3/Tabla.htm?t=2870",
+    surfaceSource: "https://www.wikidata.org/wiki/Q7038",
+    image: "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f4/Escut_de_Girona.svg/960px-Escut_de_Girona.svg.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    imageCredit: "Own work",
+    imageLicense: "Public domain",
+    imageSource: "https://commons.wikimedia.org/wiki/File:Escut_de_Girona.svg",
+    provisional: false
   },
 
   // Comunidad de Madrid
@@ -79,18 +126,32 @@ const MUNICIPIOS_MUESTRA = [
     name: "Madrid",
     province: "Madrid",
     autonomousCommunity: "Comunidad de Madrid",
-    population: 3300000,
-    surface: 604.3,
-    provisional: true
+    population: 3486621,
+    surface: 604.4551,
+    populationYear: 2026,
+    populationSource: "https://www.ine.es/jaxiT3/Tabla.htm?t=2881",
+    surfaceSource: "https://www.wikidata.org/wiki/Q2807",
+    image: "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/67/Escudo_de_Madrid.svg/960px-Escudo_de_Madrid.svg.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    imageCredit: "Valadrem ( http://valadrem.blogspot.com )",
+    imageLicense: "CC BY-SA 3.0",
+    imageSource: "https://commons.wikimedia.org/wiki/File:Escudo_de_Madrid.svg",
+    provisional: false
   },
   {
-    id: "28091",
+    id: "28005",
     name: "Alcalá de Henares",
     province: "Madrid",
     autonomousCommunity: "Comunidad de Madrid",
-    population: 200000,
-    surface: 88.2,
-    provisional: true
+    population: 206605,
+    surface: 88,
+    populationYear: 2026,
+    populationSource: "https://www.ine.es/jaxiT3/Tabla.htm?t=2881",
+    surfaceSource: "https://www.wikidata.org/wiki/Q46940",
+    image: "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c1/Escudo_de_Alcal%C3%A1_de_Henares_%28alternativo%29.svg/960px-Escudo_de_Alcal%C3%A1_de_Henares_%28alternativo%29.svg.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    imageCredit: "SanchoPanzaXXI",
+    imageLicense: "CC BY-SA 3.0",
+    imageSource: "https://commons.wikimedia.org/wiki/File:Escudo_de_Alcal%C3%A1_de_Henares_(alternativo).svg",
+    provisional: false
   },
 
   // Comunidad Valenciana
@@ -99,18 +160,32 @@ const MUNICIPIOS_MUESTRA = [
     name: "Valencia",
     province: "Valencia",
     autonomousCommunity: "Comunitat Valenciana",
-    population: 810000,
-    surface: 134.6,
-    provisional: true
+    population: 850520,
+    surface: 134.65,
+    populationYear: 2026,
+    populationSource: "https://www.ine.es/jaxiT3/Tabla.htm?t=2903",
+    surfaceSource: "https://www.wikidata.org/wiki/Q8818",
+    image: "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4e/Escut_de_Val%C3%A8ncia.svg/960px-Escut_de_Val%C3%A8ncia.svg.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    imageCredit: "Macondo",
+    imageLicense: "CC BY-SA 4.0",
+    imageSource: "https://commons.wikimedia.org/wiki/File:Escut_de_Val%C3%A8ncia.svg",
+    provisional: false
   },
   {
-    id: "03019",
+    id: "03014",
     name: "Alicante",
     province: "Alicante",
     autonomousCommunity: "Comunitat Valenciana",
-    population: 340000,
-    surface: 201.4,
-    provisional: true
+    population: 372249,
+    surface: 201.27,
+    populationYear: 2026,
+    populationSource: "https://www.ine.es/jaxiT3/Tabla.htm?t=2856",
+    surfaceSource: "https://www.wikidata.org/wiki/Q11959",
+    image: "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/75/Escut_d%27Alacant.svg/960px-Escut_d%27Alacant.svg.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    imageCredit: "Macondo",
+    imageLicense: "CC BY-SA 4.0",
+    imageSource: "https://commons.wikimedia.org/wiki/File:Escut_d%27Alacant.svg",
+    provisional: false
   },
 
   // Andalucía
@@ -119,47 +194,82 @@ const MUNICIPIOS_MUESTRA = [
     name: "Sevilla",
     province: "Sevilla",
     autonomousCommunity: "Andalucía",
-    population: 690000,
+    population: 700722,
     surface: 140.8,
-    provisional: true
+    populationYear: 2026,
+    populationSource: "https://www.ine.es/jaxiT3/Tabla.htm?t=2895",
+    surfaceSource: "https://www.wikidata.org/wiki/Q8717",
+    image: "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/33/Escudo_de_Sevilla_%28Sevilla%29.svg/960px-Escudo_de_Sevilla_%28Sevilla%29.svg.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    imageCredit: "Erlenmeyer",
+    imageLicense: "CC BY-SA 4.0",
+    imageSource: "https://commons.wikimedia.org/wiki/File:Escudo_de_Sevilla_(Sevilla).svg",
+    provisional: false
   },
   {
     id: "18087",
     name: "Granada",
     province: "Granada",
     autonomousCommunity: "Andalucía",
-    population: 235000,
-    surface: 88.0,
-    provisional: true
+    population: 239237,
+    surface: 88.02,
+    populationYear: 2026,
+    populationSource: "https://www.ine.es/jaxiT3/Tabla.htm?t=2871",
+    surfaceSource: "https://www.wikidata.org/wiki/Q8810",
+    image: "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c8/Escudo_de_Granada_%28Granada%29.svg/960px-Escudo_de_Granada_%28Granada%29.svg.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    imageCredit: "Erlenmeyer",
+    imageLicense: "CC BY-SA 4.0",
+    imageSource: "https://commons.wikimedia.org/wiki/File:Escudo_de_Granada_(Granada).svg",
+    provisional: false
   },
   {
-    id: "29087",
+    id: "29067",
     name: "Málaga",
     province: "Málaga",
     autonomousCommunity: "Andalucía",
-    population: 580000,
-    surface: 398.5,
-    provisional: true
+    population: 603715,
+    surface: 394.98,
+    populationYear: 2026,
+    populationSource: "https://www.ine.es/jaxiT3/Tabla.htm?t=2882",
+    surfaceSource: "https://www.wikidata.org/wiki/Q8851",
+    image: "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/eb/Escudo_de_M%C3%A1laga.svg/960px-Escudo_de_M%C3%A1laga.svg.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    imageCredit: "HansenBCN",
+    imageLicense: "Public domain",
+    imageSource: "https://commons.wikimedia.org/wiki/File:Escudo_de_M%C3%A1laga.svg",
+    provisional: false
   },
 
   // País Vasco
   {
-    id: "48008",
+    id: "48020",
     name: "Bilbao",
     province: "Bizkaia",
     autonomousCommunity: "País Vasco",
-    population: 345000,
-    surface: 41.3,
-    provisional: true
+    population: 354095,
+    surface: 41.6,
+    populationYear: 2026,
+    populationSource: "https://www.ine.es/jaxiT3/Tabla.htm?t=2905",
+    surfaceSource: "https://www.wikidata.org/wiki/Q8692",
+    image: "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/29/Escudo_de_Bilbao_%28ovalado%29.svg/960px-Escudo_de_Bilbao_%28ovalado%29.svg.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    imageCredit: "SanchoPanzaXXI",
+    imageLicense: "CC BY-SA 4.0",
+    imageSource: "https://commons.wikimedia.org/wiki/File:Escudo_de_Bilbao_(ovalado).svg",
+    provisional: false
   },
   {
-    id: "20068",
+    id: "20069",
     name: "San Sebastián",
     province: "Gipuzkoa",
     autonomousCommunity: "País Vasco",
-    population: 185000,
-    surface: 60.9,
-    provisional: true
+    population: 190134,
+    surface: 60.89,
+    populationYear: 2026,
+    populationSource: "https://www.ine.es/jaxiT3/Tabla.htm?t=2873",
+    surfaceSource: "https://www.wikidata.org/wiki/Q10313",
+    image: "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a1/Escudo_de_Donostia.svg/960px-Escudo_de_Donostia.svg.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    imageCredit: "SanchoPanzaXXI",
+    imageLicense: "CC BY-SA 4.0",
+    imageSource: "https://commons.wikimedia.org/wiki/File:Escudo_de_Donostia.svg",
+    provisional: false
   },
 
   // Galicia
@@ -168,18 +278,32 @@ const MUNICIPIOS_MUESTRA = [
     name: "A Coruña",
     province: "A Coruña",
     autonomousCommunity: "Galicia",
-    population: 245000,
-    surface: 37.8,
-    provisional: true
+    population: 254031,
+    surface: 37.83,
+    populationYear: 2026,
+    populationSource: "https://www.ine.es/jaxiT3/Tabla.htm?t=2868",
+    surfaceSource: "https://www.wikidata.org/wiki/Q8757",
+    image: "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/31/Escudo_de_A_Coru%C3%B1a.svg/960px-Escudo_de_A_Coru%C3%B1a.svg.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    imageCredit: "HansenBCN",
+    imageLicense: "Public domain",
+    imageSource: "https://commons.wikimedia.org/wiki/File:Escudo_de_A_Coru%C3%B1a.svg",
+    provisional: false
   },
   {
-    id: "32064",
+    id: "32054",
     name: "Ourense",
     province: "Ourense",
     autonomousCommunity: "Galicia",
-    population: 105000,
-    surface: 84.5,
-    provisional: true
+    population: 106719,
+    surface: 85.2,
+    populationYear: 2026,
+    populationSource: "https://www.ine.es/jaxiT3/Tabla.htm?t=2885",
+    surfaceSource: "https://www.wikidata.org/wiki/Q99151",
+    image: "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bf/Escudo_de_Ourense.svg/960px-Escudo_de_Ourense.svg.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    imageCredit: "SanchoPanzaXXI",
+    imageLicense: "CC BY-SA 4.0",
+    imageSource: "https://commons.wikimedia.org/wiki/File:Escudo_de_Ourense.svg",
+    provisional: false
   },
 
   // Castilla y León
@@ -188,27 +312,48 @@ const MUNICIPIOS_MUESTRA = [
     name: "Valladolid",
     province: "Valladolid",
     autonomousCommunity: "Castilla y León",
-    population: 300000,
-    surface: 205.6,
-    provisional: true
+    population: 305388,
+    surface: 197.91,
+    populationYear: 2026,
+    populationSource: "https://www.ine.es/jaxiT3/Tabla.htm?t=2904",
+    surfaceSource: "https://www.wikidata.org/wiki/Q8356",
+    image: "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1e/Escudo_de_Valladolid.svg/960px-Escudo_de_Valladolid.svg.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    imageCredit: "HansenBCN",
+    imageLicense: "Public domain",
+    imageSource: "https://commons.wikimedia.org/wiki/File:Escudo_de_Valladolid.svg",
+    provisional: false
   },
   {
-    id: "40020",
+    id: "40194",
     name: "Segovia",
     province: "Segovia",
     autonomousCommunity: "Castilla y León",
-    population: 52000,
-    surface: 140.6,
-    provisional: true
+    population: 53240,
+    surface: 163.59,
+    populationYear: 2026,
+    populationSource: "https://www.ine.es/jaxiT3/Tabla.htm?t=2894",
+    surfaceSource: "https://www.wikidata.org/wiki/Q15684",
+    image: "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f1/Escudo_de_Segovia_%28Segovia%29_2.svg/960px-Escudo_de_Segovia_%28Segovia%29_2.svg.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    imageCredit: "Erlenmeyer",
+    imageLicense: "CC BY-SA 4.0",
+    imageSource: "https://commons.wikimedia.org/wiki/File:Escudo_de_Segovia_(Segovia)_2.svg",
+    provisional: false
   },
   {
-    id: "42119",
+    id: "42173",
     name: "Soria",
     province: "Soria",
     autonomousCommunity: "Castilla y León",
-    population: 40000,
+    population: 41317,
     surface: 271.8,
-    provisional: true
+    populationYear: 2026,
+    populationSource: "https://www.ine.es/jaxiT3/Tabla.htm?t=2896",
+    surfaceSource: "https://www.wikidata.org/wiki/Q12155",
+    image: "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/36/Escudo_de_Soria.svg/960px-Escudo_de_Soria.svg.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    imageCredit: "Rastrojo ( D • ES ) ( Taller de Heráldica y Vexilología in the Spanish Wikipedia )",
+    imageLicense: "CC BY-SA 4.0",
+    imageSource: "https://commons.wikimedia.org/wiki/File:Escudo_de_Soria.svg",
+    provisional: false
   },
 
   // Aragón
@@ -217,40 +362,68 @@ const MUNICIPIOS_MUESTRA = [
     name: "Zaragoza",
     province: "Zaragoza",
     autonomousCommunity: "Aragón",
-    population: 675000,
-    surface: 973.8,
-    provisional: true
+    population: 702435,
+    surface: 973.78,
+    populationYear: 2026,
+    populationSource: "https://www.ine.es/jaxiT3/Tabla.htm?t=2907",
+    surfaceSource: "https://www.wikidata.org/wiki/Q10305",
+    image: "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5a/Coat_of_Arms_of_Saragossa.svg/960px-Coat_of_Arms_of_Saragossa.svg.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    imageCredit: "This vector image includes elements that have been taken or adapted from this file:",
+    imageLicense: "CC BY-SA 3.0",
+    imageSource: "https://commons.wikimedia.org/wiki/File:Coat_of_Arms_of_Saragossa.svg",
+    provisional: false
   },
 
   // Murcia
   {
-    id: "30016",
+    id: "30030",
     name: "Murcia",
     province: "Murcia",
     autonomousCommunity: "Región de Murcia",
-    population: 450000,
-    surface: 881.9,
-    provisional: true
+    population: 486453,
+    surface: 881.86,
+    populationYear: 2026,
+    populationSource: "https://www.ine.es/jaxiT3/Tabla.htm?t=2883",
+    surfaceSource: "https://www.wikidata.org/wiki/Q12225",
+    image: "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d9/Escudo_de_Murcia.svg/960px-Escudo_de_Murcia.svg.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    imageCredit: "HansenBCN",
+    imageLicense: "Public domain",
+    imageSource: "https://commons.wikimedia.org/wiki/File:Escudo_de_Murcia.svg",
+    provisional: false
   },
 
   // Canarias
   {
-    id: "35018",
+    id: "35016",
     name: "Las Palmas de Gran Canaria",
     province: "Las Palmas",
     autonomousCommunity: "Canarias",
-    population: 380000,
-    surface: 100.6,
-    provisional: true
+    population: 384340,
+    surface: 100.55,
+    populationYear: 2026,
+    populationSource: "https://www.ine.es/jaxiT3/Tabla.htm?t=2889",
+    surfaceSource: "https://www.wikidata.org/wiki/Q11974",
+    image: "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fa/Coat_of_Arms_of_Las_Palmas_de_Gran_Canaria.svg/960px-Coat_of_Arms_of_Las_Palmas_de_Gran_Canaria.svg.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    imageCredit: "Heralder , dogs and trees from File:Escudo de Las Palmas de Gran Canaria.svg",
+    imageLicense: "CC BY-SA 4.0",
+    imageSource: "https://commons.wikimedia.org/wiki/File:Coat_of_Arms_of_Las_Palmas_de_Gran_Canaria.svg",
+    provisional: false
   },
   {
     id: "38038",
     name: "Santa Cruz de Tenerife",
     province: "Santa Cruz de Tenerife",
     autonomousCommunity: "Canarias",
-    population: 210000,
-    surface: 150.6,
-    provisional: true
+    population: 212301,
+    surface: 150.56,
+    populationYear: 2026,
+    populationSource: "https://www.ine.es/jaxiT3/Tabla.htm?t=2892",
+    surfaceSource: "https://www.wikidata.org/wiki/Q14328",
+    image: "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/32/Escudo_de_armas_de_Santa_Cruz_de_Tenerife.svg/960px-Escudo_de_armas_de_Santa_Cruz_de_Tenerife.svg.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    imageCredit: "Escudo_de_Santa_Cruz_de_Tenerife.svg : HansenBCN derivative work: SanchoPanzaXXI ( talk )",
+    imageLicense: "Public domain",
+    imageSource: "https://commons.wikimedia.org/wiki/File:Escudo_de_armas_de_Santa_Cruz_de_Tenerife.svg",
+    provisional: false
   },
 
   // Baleares
@@ -259,9 +432,16 @@ const MUNICIPIOS_MUESTRA = [
     name: "Palma",
     province: "Illes Balears",
     autonomousCommunity: "Illes Balears",
-    population: 415000,
-    surface: 208.6,
-    provisional: true
+    population: 437705,
+    surface: 208.63,
+    populationYear: 2026,
+    populationSource: "https://www.ine.es/jaxiT3/Tabla.htm?t=2860",
+    surfaceSource: "https://www.wikidata.org/wiki/Q8826",
+    image: "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/30/Escudo_de_Palma_de_Mallorca.svg/960px-Escudo_de_Palma_de_Mallorca.svg.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    imageCredit: "Miguillen",
+    imageLicense: "CC BY-SA 4.0",
+    imageSource: "https://commons.wikimedia.org/wiki/File:Escudo_de_Palma_de_Mallorca.svg",
+    provisional: false
   },
 
   // Asturias
@@ -270,31 +450,52 @@ const MUNICIPIOS_MUESTRA = [
     name: "Oviedo",
     province: "Asturias",
     autonomousCommunity: "Principado de Asturias",
-    population: 220000,
-    surface: 186.7,
-    provisional: true
+    population: 225774,
+    surface: 186.65,
+    populationYear: 2026,
+    populationSource: "https://www.ine.es/jaxiT3/Tabla.htm?t=2886",
+    surfaceSource: "https://www.wikidata.org/wiki/Q14317",
+    image: "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/10/Escudo_de_Oviedo.svg/960px-Escudo_de_Oviedo.svg.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    imageCredit: "HansenBCN",
+    imageLicense: "Public domain",
+    imageSource: "https://commons.wikimedia.org/wiki/File:Escudo_de_Oviedo.svg",
+    provisional: false
   },
 
   // Extremadura
   {
-    id: "06072",
+    id: "06015",
     name: "Badajoz",
     province: "Badajoz",
     autonomousCommunity: "Extremadura",
-    population: 150000,
-    surface: 1471.8,
-    provisional: true
+    population: 151087,
+    surface: 1470,
+    populationYear: 2026,
+    populationSource: "https://www.ine.es/jaxiT3/Tabla.htm?t=2859",
+    surfaceSource: "https://www.wikidata.org/wiki/Q15679",
+    image: "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7c/Coat_of_Arms_of_Badajoz.svg/960px-Coat_of_Arms_of_Badajoz.svg.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    imageCredit: "Heralder",
+    imageLicense: "CC BY-SA 3.0",
+    imageSource: "https://commons.wikimedia.org/wiki/File:Coat_of_Arms_of_Badajoz.svg",
+    provisional: false
   },
 
   // Castilla-La Mancha
   {
-    id: "45141",
+    id: "45168",
     name: "Toledo",
     province: "Toledo",
     autonomousCommunity: "Castilla-La Mancha",
-    population: 85000,
+    population: 87925,
     surface: 232.1,
-    provisional: true
+    populationYear: 2026,
+    populationSource: "https://www.ine.es/jaxiT3/Tabla.htm?t=2902",
+    surfaceSource: "https://www.wikidata.org/wiki/Q5836",
+    image: "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fb/Escudo_de_la_ciudad_de_Toledo.svg/960px-Escudo_de_la_ciudad_de_Toledo.svg.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    imageCredit: "Miguillen ( Taller de Heráldica y Vexilología in the Spanish Wikipedia )",
+    imageLicense: "CC BY-SA 4.0",
+    imageSource: "https://commons.wikimedia.org/wiki/File:Escudo_de_la_ciudad_de_Toledo.svg",
+    provisional: false
   },
 
   // Navarra
@@ -303,9 +504,16 @@ const MUNICIPIOS_MUESTRA = [
     name: "Pamplona",
     province: "Navarra",
     autonomousCommunity: "Comunidad Foral de Navarra",
-    population: 205000,
-    surface: 23.6,
-    provisional: true
+    population: 211402,
+    surface: 25.1,
+    populationYear: 2026,
+    populationSource: "https://www.ine.es/jaxiT3/Tabla.htm?t=2884",
+    surfaceSource: "https://www.wikidata.org/wiki/Q10282",
+    image: "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6b/Escudo_de_Pamplona.svg/960px-Escudo_de_Pamplona.svg.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    imageCredit: "Miguillen",
+    imageLicense: "CC BY-SA 4.0",
+    imageSource: "https://commons.wikimedia.org/wiki/File:Escudo_de_Pamplona.svg",
+    provisional: false
   },
 
   // La Rioja
@@ -314,9 +522,16 @@ const MUNICIPIOS_MUESTRA = [
     name: "Logroño",
     province: "La Rioja",
     autonomousCommunity: "La Rioja",
-    population: 155000,
-    surface: 79.7,
-    provisional: true
+    population: 152550,
+    surface: 79.57,
+    populationYear: 2026,
+    populationSource: "https://www.ine.es/jaxiT3/Tabla.htm?t=2879",
+    surfaceSource: "https://www.wikidata.org/wiki/Q14325",
+    image: "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f5/Escudo_de_Logro%C3%B1o_%282024%29.svg/960px-Escudo_de_Logro%C3%B1o_%282024%29.svg.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    imageCredit: "Artistosteles Ignacio Gavira",
+    imageLicense: "CC BY 4.0",
+    imageSource: "https://commons.wikimedia.org/wiki/File:Escudo_de_Logro%C3%B1o_(2024).svg",
+    provisional: false
   },
 
   // Cantabria
@@ -325,18 +540,32 @@ const MUNICIPIOS_MUESTRA = [
     name: "Santander",
     province: "Cantabria",
     autonomousCommunity: "Cantabria",
-    population: 170000,
-    surface: 34.8,
-    provisional: true
+    population: 176509,
+    surface: 36.08,
+    populationYear: 2026,
+    populationSource: "https://www.ine.es/jaxiT3/Tabla.htm?t=2893",
+    surfaceSource: "https://www.wikidata.org/wiki/Q12233",
+    image: "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e5/Escudo_de_Santander.svg/960px-Escudo_de_Santander.svg.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    imageCredit: "HansenBCN",
+    imageLicense: "Public domain",
+    imageSource: "https://commons.wikimedia.org/wiki/File:Escudo_de_Santander.svg",
+    provisional: false
   },
   {
-    id: "39024",
+    id: "39087",
     name: "Torrelavega",
     province: "Cantabria",
     autonomousCommunity: "Cantabria",
-    population: 50000,
-    surface: 16.0,
-    provisional: true
+    population: 51883,
+    surface: 35.54,
+    populationYear: 2026,
+    populationSource: "https://www.ine.es/jaxiT3/Tabla.htm?t=2893",
+    surfaceSource: "https://www.wikidata.org/wiki/Q494693",
+    image: "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0e/Escudo_de_Torrelavega_%28Cantabria%29.svg/960px-Escudo_de_Torrelavega_%28Cantabria%29.svg.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    imageCredit: "Erlenmeyer",
+    imageLicense: "CC BY-SA 4.0",
+    imageSource: "https://commons.wikimedia.org/wiki/File:Escudo_de_Torrelavega_(Cantabria).svg",
+    provisional: false
   },
 
   // Ceuta y Melilla
@@ -345,18 +574,32 @@ const MUNICIPIOS_MUESTRA = [
     name: "Ceuta",
     province: "Ceuta",
     autonomousCommunity: "Ceuta",
-    population: 84000,
+    population: 84207,
     surface: 18.5,
-    provisional: true
+    populationYear: 2026,
+    populationSource: "https://www.ine.es/jaxiT3/Tabla.htm?t=2908",
+    surfaceSource: "https://www.wikidata.org/wiki/Q5823",
+    image: "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/90/Coat_of_Arms_of_Ceuta.svg/960px-Coat_of_Arms_of_Ceuta.svg.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    imageCredit: "Heralder",
+    imageLicense: "CC BY-SA 3.0",
+    imageSource: "https://commons.wikimedia.org/wiki/File:Coat_of_Arms_of_Ceuta.svg",
+    provisional: false
   },
   {
     id: "52001",
     name: "Melilla",
     province: "Melilla",
     autonomousCommunity: "Melilla",
-    population: 85000,
-    surface: 12.3,
-    provisional: true
+    population: 86675,
+    surface: 12.338,
+    populationYear: 2026,
+    populationSource: "https://www.ine.es/jaxiT3/Tabla.htm?t=2909",
+    surfaceSource: "https://www.wikidata.org/wiki/Q5831",
+    image: "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/95/Escudo_de_Melilla_%28Espa%C3%B1a%29.svg/960px-Escudo_de_Melilla_%28Espa%C3%B1a%29.svg.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    imageCredit: "Erlenmeyer",
+    imageLicense: "CC BY-SA 4.0",
+    imageSource: "https://commons.wikimedia.org/wiki/File:Escudo_de_Melilla_(Espa%C3%B1a).svg",
+    provisional: false
   },
 ];
 

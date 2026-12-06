@@ -5,6 +5,8 @@
 (function () {
   "use strict";
 
+  const BATALLAS_POR_EPISODIO = 3;
+
   // Estado de la competición
   let estado = null;
   let municipiosBase = []; // municipios con datos base (población, superficie)
@@ -20,7 +22,17 @@
 
     if (guardado) {
       estado = guardado;
-      rangos = guardado.rangos || calcularRangosDesdeMunicipios(estado.municipios);
+      const datosActualizados = sincronizarDatosMuestra(estado, true);
+      const progresoGuardado = Number(estado.batallaEnEpisodio);
+      estado.batallaEnEpisodio = Number.isInteger(progresoGuardado) &&
+        progresoGuardado >= 0 && progresoGuardado <= BATALLAS_POR_EPISODIO
+        ? progresoGuardado
+        : 1;
+      if (typeof estado.pantallaBatallaLimpiada !== "boolean") {
+        estado.pantallaBatallaLimpiada = false;
+      }
+      rangos = calcularRangosDesdeMunicipios(estado.municipios);
+      estado.rangos = rangos;
       // Reconstruir lista base a partir de los municipios guardados
       municipiosBase = estado.municipios.map(m => ({
         id: m.id,
@@ -29,8 +41,16 @@
         autonomousCommunity: m.comunidad,
         population: Number(m.poblacion) || 0,
         surface: Number(m.superficie) || 0,
+        populationYear: m.populationYear,
+        populationSource: m.populationSource,
+        surfaceSource: m.surfaceSource,
+        image: m.image,
+        imageCredit: m.imageCredit,
+        imageLicense: m.imageLicense,
+        imageSource: m.imageSource,
         provisional: m.provisional,
       }));
+      if (datosActualizados) Storage.guardar(estado);
     } else {
       // Primera ejecución: usar muestra y calcular rangos
       municipiosBase = window.MUNICIPIOS_MUESTRA;
@@ -41,20 +61,28 @@
 
     // Configurar UI de filtros territoriales
     UI.renderFiltrosTerritoriales(municipiosBase);
+    actualizarResumenMunicipios();
 
     // Configurar listeners
     configurarListeners();
+    actualizarControlSonidos(window.Sonidos.activados());
 
     // Arrancar en pantalla de batalla
     UI.mostrarSeccion("batalla");
 
-    // Si hay una última batalla guardada, renderizarla (resultados reproducibles
-    // tras recargar la página). Si no, generar una nueva.
-    if (estado.ultimaBatalla) {
-      renderPantallaBatalla(estado.ultimaBatalla);
+    // Mostrar el último resultado guardado; la primera batalla se inicia manualmente.
+    if (estado.ultimaBatalla && !estado.pantallaBatallaLimpiada) {
+      renderPantallaBatalla(estado.ultimaBatalla, false);
       batallaActual = estado.ultimaBatalla;
     } else {
-      generarBatalla("aleatoria");
+      UI.limpiarPantallaBatalla();
+      if (!estado.pantallaBatallaLimpiada) {
+        UI.renderCabeceraBatalla(
+          estado.episodio,
+          estado.batallaEnEpisodio || 1,
+          BATALLAS_POR_EPISODIO
+        );
+      }
     }
   }
 
@@ -65,11 +93,125 @@
     })));
   }
 
+  function actualizarResumenMunicipios() {
+    const resumen = document.getElementById("resumen-municipios");
+    if (!resumen) return;
+    const pequenos = municipiosBase.filter(m => Number(m.population) < 20000).length;
+    resumen.textContent = `${municipiosBase.length} municipios; ${pequenos} con menos de 20.000 habitantes.`;
+  }
+
+  function claveMunicipio(nombre) {
+    return String(nombre || "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLocaleLowerCase("es")
+      .trim();
+  }
+
+  function sincronizarDatosMuestra(estadoGuardado, agregarFaltantes = false) {
+    const muestraPorNombre = new Map(
+      window.MUNICIPIOS_MUESTRA.map(m => [claveMunicipio(m.name), m])
+    );
+    let cambiado = false;
+
+    const copiarDatosOficiales = (registro, municipio) => {
+      const datos = {
+        id: municipio.id,
+        nombre: municipio.name,
+        provincia: municipio.province,
+        comunidad: municipio.autonomousCommunity,
+        poblacion: municipio.population,
+        superficie: municipio.surface,
+        populationYear: municipio.populationYear,
+        populationSource: municipio.populationSource,
+        surfaceSource: municipio.surfaceSource,
+        image: municipio.image,
+        imageCredit: municipio.imageCredit,
+        imageLicense: municipio.imageLicense,
+        imageSource: municipio.imageSource,
+        provisional: false,
+      };
+
+      Object.keys(datos).forEach(clave => {
+        if (registro[clave] !== datos[clave]) {
+          registro[clave] = datos[clave];
+          cambiado = true;
+        }
+      });
+    };
+
+    const registrosGuardados = estadoGuardado.municipios || [];
+    window.MUNICIPIOS_MUESTRA.forEach(municipio => {
+      const clave = claveMunicipio(municipio.name);
+      const registro = registrosGuardados.find(
+        guardado => claveMunicipio(guardado.nombre) === clave
+      );
+      if (registro) {
+        copiarDatosOficiales(registro, municipio);
+      } else if (agregarFaltantes) {
+        registrosGuardados.push({
+          id: municipio.id,
+          nombre: municipio.name,
+          provincia: municipio.province,
+          comunidad: municipio.autonomousCommunity,
+          poblacion: municipio.population,
+          superficie: municipio.surface,
+          populationYear: municipio.populationYear,
+          populationSource: municipio.populationSource,
+          surfaceSource: municipio.surfaceSource,
+          image: municipio.image,
+          imageCredit: municipio.imageCredit,
+          imageLicense: municipio.imageLicense,
+          imageSource: municipio.imageSource,
+          provisional: false,
+          partidosJugados: 0,
+          victorias: 0,
+          empates: 0,
+          derrotas: 0,
+          puntos: 0,
+        });
+        cambiado = true;
+      }
+    });
+    estadoGuardado.municipios = registrosGuardados;
+
+    const actualizarBatalla = batalla => {
+      if (!batalla) return;
+      ["municipioA", "municipioB"].forEach(lado => {
+        const registro = batalla[lado];
+        if (!registro) return;
+        const municipio = muestraPorNombre.get(claveMunicipio(registro.nombre));
+        if (municipio) copiarDatosOficiales(registro, municipio);
+      });
+    };
+
+    (estadoGuardado.historial || []).forEach(actualizarBatalla);
+    actualizarBatalla(estadoGuardado.ultimaBatalla);
+    return cambiado;
+  }
+
+  function actualizarControlBatalla(enCurso) {
+    const boton = document.getElementById("btn-iniciar");
+    if (!boton) return;
+
+    boton.disabled = enCurso;
+    boton.setAttribute("aria-busy", String(enCurso));
+    boton.setAttribute("aria-label", enCurso ? "Sorteando batalla" : "Iniciar nueva batalla");
+  }
+
+  function anunciarEstadoBatalla(texto) {
+    const elemento = document.getElementById("resultado-batalla-a11y");
+    if (!elemento) return;
+
+    elemento.textContent = texto;
+  }
+
   // ----------------------------------------------------------
   // Generación de batalla
   // ----------------------------------------------------------
   function generarBatalla(tipo) {
     let munA, munB;
+    const numeroBatallaEpisodio = estado.batallaEnEpisodio || 1;
 
     switch (tipo) {
       case "aleatoria": {
@@ -78,54 +220,68 @@
           estado.ultimaBatalla,
           estado.configuracion.evitarRepetidosConsecutivos
         );
-        if (!par) throw new Error("No hay suficientes municipios");
-        munA = par[0];
-        munB = par[1];
+        if (par) {
+          munA = par[0];
+          munB = par[1];
+        }
         break;
       }
       case "comunidad": {
         const comunidades = [...new Set(municipiosBase.map(m => m.autonomousCommunity))];
         const comunidad = comunidades[Math.floor(Math.random() * comunidades.length)];
         const miembros = municipiosBase.filter(m => m.autonomousCommunity === comunidad);
-        if (miembros.length < 2) {
-          const par = window.seleccionarAleatorios(municipiosBase, estado.ultimaBatalla, true);
-          munA = par[0]; munB = par[1];
-        } else {
-          const i = Math.floor(Math.random() * miembros.length);
-          let j = Math.floor(Math.random() * miembros.length);
-          while (j === i && miembros.length > 1) j = Math.floor(Math.random() * miembros.length);
-          munA = miembros[i];
-          munB = miembros[j];
-        }
+        const candidatos = miembros.length < 2 ? municipiosBase : miembros;
+        const par = window.seleccionarAleatorios(
+          candidatos,
+          estado.ultimaBatalla,
+          estado.configuracion.evitarRepetidosConsecutivos
+        );
+        if (par) [munA, munB] = par;
         break;
       }
       case "provincia": {
         const provincias = [...new Set(municipiosBase.map(m => m.province))];
         const provincia = provincias[Math.floor(Math.random() * provincias.length)];
         const miembros = municipiosBase.filter(m => m.province === provincia);
-        if (miembros.length < 2) {
-          const par = window.seleccionarAleatorios(municipiosBase, estado.ultimaBatalla, true);
-          munA = par[0]; munB = par[1];
-        } else {
-          const i = Math.floor(Math.random() * miembros.length);
-          let j = Math.floor(Math.random() * miembros.length);
-          while (j === i && miembros.length > 1) j = Math.floor(Math.random() * miembros.length);
-          munA = miembros[i];
-          munB = miembros[j];
-        }
+        const candidatos = miembros.length < 2 ? municipiosBase : miembros;
+        const par = window.seleccionarAleatorios(
+          candidatos,
+          estado.ultimaBatalla,
+          estado.configuracion.evitarRepetidosConsecutivos
+        );
+        if (par) [munA, munB] = par;
         break;
       }
       case "especial": {
         const { pequenos, grandes } = window.separarPorTamano(municipiosBase, 50000);
         if (pequenos.length === 0 || grandes.length === 0) {
-          const par = window.seleccionarAleatorios(municipiosBase, estado.ultimaBatalla, true);
-          munA = par[0]; munB = par[1];
+          const par = window.seleccionarAleatorios(
+            municipiosBase,
+            estado.ultimaBatalla,
+            estado.configuracion.evitarRepetidosConsecutivos
+          );
+          if (par) [munA, munB] = par;
         } else {
           munA = pequenos[Math.floor(Math.random() * pequenos.length)];
           munB = grandes[Math.floor(Math.random() * grandes.length)];
-          if (munA.id === munB.id) {
-            const par = window.seleccionarAleatorios(municipiosBase, estado.ultimaBatalla, true);
-            munA = par[0]; munB = par[1];
+          const anteriorA = estado.ultimaBatalla && estado.ultimaBatalla.municipioA &&
+            estado.ultimaBatalla.municipioA.id;
+          const anteriorB = estado.ultimaBatalla && estado.ultimaBatalla.municipioB &&
+            estado.ultimaBatalla.municipioB.id;
+          const mismaPareja =
+            (munA.id === anteriorA && munB.id === anteriorB) ||
+            (munA.id === anteriorB && munB.id === anteriorA);
+
+          if (estado.configuracion.evitarRepetidosConsecutivos && mismaPareja) {
+            const alternativasGrandes = grandes.filter(m => m.id !== munA.id && m.id !== munB.id);
+            if (alternativasGrandes.length > 0) {
+              munB = alternativasGrandes[Math.floor(Math.random() * alternativasGrandes.length)];
+            } else {
+              const alternativasPequenas = pequenos.filter(m => m.id !== munA.id && m.id !== munB.id);
+              if (alternativasPequenas.length > 0) {
+                munA = alternativasPequenas[Math.floor(Math.random() * alternativasPequenas.length)];
+              }
+            }
           }
         }
         break;
@@ -156,8 +312,8 @@
     }
 
     if (!munA || !munB) {
-      UI.mostrarEstado("No hay suficientes municipios para generar una batalla.", "error");
-      return;
+      anunciarEstadoBatalla("No hay suficientes municipios para iniciar una batalla.");
+      return false;
     }
 
     // Preparar datos de batalla: normalizaciones, suerte, bonificación, poder final
@@ -170,6 +326,7 @@
     const batalla = {
       id: "b_" + Date.now(),
       episodio: estado.episodio,
+      numeroBatallaEpisodio: numeroBatallaEpisodio,
       tipo: tipo,
       fecha: new Date().toISOString(),
       semilla: Date.now(),
@@ -180,6 +337,13 @@
         comunidad: munA.autonomousCommunity,
         poblacion: munA.population,
         superficie: munA.surface,
+        populationYear: munA.populationYear,
+        populationSource: munA.populationSource,
+        surfaceSource: munA.surfaceSource,
+        image: munA.image,
+        imageCredit: munA.imageCredit,
+        imageLicense: munA.imageLicense,
+        imageSource: munA.imageSource,
         pobNorm: datos.municipioA.pobNorm,
         supNorm: datos.municipioA.supNorm,
         sue: datos.municipioA.sue,
@@ -194,6 +358,13 @@
         comunidad: munB.autonomousCommunity,
         poblacion: munB.population,
         superficie: munB.surface,
+        populationYear: munB.populationYear,
+        populationSource: munB.populationSource,
+        surfaceSource: munB.surfaceSource,
+        image: munB.image,
+        imageCredit: munB.imageCredit,
+        imageLicense: munB.imageLicense,
+        imageSource: munB.imageSource,
         pobNorm: datos.municipioB.pobNorm,
         supNorm: datos.municipioB.supNorm,
         sue: datos.municipioB.sue,
@@ -204,6 +375,8 @@
       ...resultado,
     };
 
+    estado.pantallaBatallaLimpiada = false;
+
     // Actualizar clasificación (liga)
     window.actualizarClasificacion(estado, batalla);
 
@@ -212,8 +385,12 @@
     estado.ultimaBatalla = batalla;
     estado.partidosTotales += 1;
 
-    // Avanzar episodio cada batalla
-    estado.episodio += 1;
+    if (numeroBatallaEpisodio === BATALLAS_POR_EPISODIO) {
+      estado.episodio += 1;
+      estado.batallaEnEpisodio = 1;
+    } else {
+      estado.batallaEnEpisodio = numeroBatallaEpisodio + 1;
+    }
 
     // Persistir
     Storage.guardar(estado);
@@ -226,6 +403,8 @@
 
     // Sincronizar municipios base con datos de liga
     sincronizarMunicipiosBase();
+
+    return true;
   }
 
   function sincronizarMunicipiosBase() {
@@ -233,11 +412,63 @@
     // Los datos de liga ya están en estado.municipios
   }
 
+  function municipioParaBatallaUI(municipio) {
+    return {
+      name: municipio.nombre,
+      province: municipio.provincia,
+      autonomousCommunity: municipio.comunidad,
+      population: municipio.poblacion,
+      surface: municipio.superficie,
+      populationYear: municipio.populationYear,
+      sue: municipio.sue,
+      bon: municipio.bon,
+      poderFinal: municipio.poder,
+      image: municipio.image,
+      imageCredit: municipio.imageCredit,
+      imageLicense: municipio.imageLicense,
+      imageSource: municipio.imageSource,
+      provisional: municipio.provisional,
+    };
+  }
+
+  function estadoVisualBatalla(batalla, lado) {
+    if (batalla.ganador !== "A" && batalla.ganador !== "B") return "empate";
+    return batalla.ganador === lado ? "ganador" : "perdedor";
+  }
+
+  function anunciarResultadoBatalla(batalla) {
+    if (batalla.ganador !== "A" && batalla.ganador !== "B") {
+      anunciarEstadoBatalla("Empate entre " + batalla.municipioA.nombre + " y " + batalla.municipioB.nombre + ".");
+    } else {
+      const ganador = batalla.ganador === "A" ? batalla.municipioA : batalla.municipioB;
+      anunciarEstadoBatalla("Gana " + ganador.nombre + ".");
+    }
+  }
+
   // ----------------------------------------------------------
   // Render de pantalla de batalla con animación tipo slot/ruleta
   // ----------------------------------------------------------
-  function renderPantallaBatalla(batalla) {
-    UI.renderCabeceraBatalla(batalla.episodio);
+  function renderPantallaBatalla(batalla, animar = true) {
+    if (animar) {
+      UI.renderCabeceraBatalla(
+        batalla.episodio,
+        batalla.numeroBatallaEpisodio || estado.batallaEnEpisodio,
+        BATALLAS_POR_EPISODIO
+      );
+    } else {
+      if (!estado.pantallaBatallaLimpiada) {
+        UI.renderCabeceraBatalla(estado.episodio, estado.batallaEnEpisodio, BATALLAS_POR_EPISODIO);
+      }
+    }
+
+    if (!animar) {
+      UI.renderMunicipioCard("A", municipioParaBatallaUI(batalla.municipioA), estadoVisualBatalla(batalla, "A"));
+      UI.renderMunicipioCard("B", municipioParaBatallaUI(batalla.municipioB), estadoVisualBatalla(batalla, "B"));
+      actualizarControlBatalla(false);
+      return;
+    }
+
+    actualizarControlBatalla(true);
 
      // Limpiar nombres y ubicaciones antes de la animación
     const nombreA = document.getElementById("nombre-a");
@@ -254,11 +485,11 @@
     const estadoB = document.getElementById("estado-b");
 
     nombreA.textContent = "";
-    ubicacionA.textContent = "Sorteando...";
+    ubicacionA.textContent = "-";
     poderA.textContent = "?";
     statsA.innerHTML = "";
     nombreB.textContent = "";
-    ubicacionB.textContent = "Sorteando...";
+    ubicacionB.textContent = "-";
     poderB.textContent = "?";
     statsB.innerHTML = "";
 
@@ -284,72 +515,40 @@
     document.getElementById("card-b").style.borderColor = "";
     document.getElementById("card-b").style.boxShadow = "";
 
+    // Ambos paneles comparten un solo ritmo de ruleta para evitar sonidos duplicados.
+    const sincronizarSonido = (accion, etapa, intervalo) => {
+      if (accion === "paso") {
+        window.Sonidos.pasoRuleta(etapa, intervalo);
+      } else {
+        window.Sonidos.fijarRuleta(etapa);
+      }
+    };
+
     // Animación slot: ambos empiezan al mismo tiempo, B termina 1.5s después
     UI.animarSlotMunicipio(
       nombreA, ubicacionA, poderA, statsA,
-      {
-        name: batalla.municipioA.nombre,
-        province: batalla.municipioA.provincia,
-        autonomousCommunity: batalla.municipioA.comunidad,
-        pobNorm: batalla.municipioA.pobNorm,
-        supNorm: batalla.municipioA.supNorm,
-        sue: batalla.municipioA.sue,
-        bon: batalla.municipioA.bon,
-        poderFinal: batalla.municipioA.poder,
-        provisional: batalla.municipioA.provisional,
-      },
+      municipioParaBatallaUI(batalla.municipioA),
       municipiosBase,
       () => {
         // A terminó primero: aplicar clase de ganador/perdedor a A
-        const estadoA = batalla.ganador === 'A' ? 'ganador' : batalla.ganador === 'B' ? 'perdedor' : null;
-        UI.renderMunicipioCard("A", {
-          name: batalla.municipioA.nombre,
-          province: batalla.municipioA.provincia,
-          autonomousCommunity: batalla.municipioA.comunidad,
-          pobNorm: batalla.municipioA.pobNorm,
-          supNorm: batalla.municipioA.supNorm,
-          sue: batalla.municipioA.sue,
-          bon: batalla.municipioA.bon,
-          poderFinal: batalla.municipioA.poder,
-          provisional: batalla.municipioA.provisional,
-        }, estadoA);
-      }
+        UI.renderMunicipioCard("A", municipioParaBatallaUI(batalla.municipioA), estadoVisualBatalla(batalla, "A"));
+      },
+      0,
+      sincronizarSonido
     );
 
     UI.animarSlotMunicipio(
       nombreB, ubicacionB, poderB, statsB,
-      {
-        name: batalla.municipioB.nombre,
-        province: batalla.municipioB.provincia,
-        autonomousCommunity: batalla.municipioB.comunidad,
-        pobNorm: batalla.municipioB.pobNorm,
-        supNorm: batalla.municipioB.supNorm,
-        sue: batalla.municipioB.sue,
-        bon: batalla.municipioB.bon,
-        poderFinal: batalla.municipioB.poder,
-        provisional: batalla.municipioB.provisional,
-      },
+      municipioParaBatallaUI(batalla.municipioB),
       municipiosBase,
       () => {
         // Al terminar la fuerza de B, aplicar su estado visual.
-        const estadoA = batalla.ganador === 'A' ? 'ganador' : batalla.ganador === 'B' ? 'perdedor' : null;
-        const estadoB = batalla.ganador === 'B' ? 'ganador' : batalla.ganador === 'A' ? 'perdedor' : null;
+        UI.renderMunicipioCard("B", municipioParaBatallaUI(batalla.municipioB), estadoVisualBatalla(batalla, "B"));
 
-        UI.renderMunicipioCard("B", {
-          name: batalla.municipioB.nombre,
-          province: batalla.municipioB.provincia,
-          autonomousCommunity: batalla.municipioB.comunidad,
-          pobNorm: batalla.municipioB.pobNorm,
-          supNorm: batalla.municipioB.supNorm,
-          sue: batalla.municipioB.sue,
-          bon: batalla.municipioB.bon,
-          poderFinal: batalla.municipioB.poder,
-          provisional: batalla.municipioB.provisional,
-        }, estadoB);
-
-        // Rehabilitar botón INICIAR
-        const btnIniciar = document.getElementById("btn-iniciar");
-        if (btnIniciar) btnIniciar.disabled = false;
+        anunciarResultadoBatalla(batalla);
+          window.Sonidos.finalizarSorteo(batalla.ganador);
+        UI.renderCabeceraBatalla(estado.episodio, estado.batallaEnEpisodio, BATALLAS_POR_EPISODIO);
+        actualizarControlBatalla(false);
       }
     );
   }
@@ -453,13 +652,40 @@
   // Configuración
   // ----------------------------------------------------------
   function renderConfiguracion() {
-    // nothing special yet
+    const inputEpisodio = document.getElementById("input-episodio");
+    if (inputEpisodio) inputEpisodio.value = estado.episodio;
+    actualizarControlModoGrabacion(document.body.classList.contains("modo-grabacion"));
+    actualizarControlSonidos(window.Sonidos.activados());
+  }
+
+  function actualizarControlSonidos(activados) {
+    const boton = document.getElementById("btn-sonidos");
+    if (!boton) return;
+
+    boton.setAttribute("aria-pressed", String(activados));
+    boton.textContent = activados ? "Desactivar efectos de sonido" : "Activar efectos de sonido";
+  }
+
+  function actualizarControlModoGrabacion(activado) {
+    const boton = document.getElementById("btn-modo-grabacion");
+    if (!boton) return;
+
+    boton.setAttribute("aria-pressed", String(activado));
+    boton.textContent = activado
+      ? "Salir del modo de grabación 9:16"
+      : "Activar modo de grabación 9:16";
   }
 
   // ----------------------------------------------------------
   // Listeners
   // ----------------------------------------------------------
   function configurarListeners() {
+    document.addEventListener("click", (evento) => {
+      const boton = evento.target.closest("button");
+      if (!boton || boton.disabled || boton.id === "btn-iniciar") return;
+      window.Sonidos.reproducir(boton.classList.contains("nav-btn") ? "navegacion" : "boton");
+    }, true);
+
     // Navegación
     document.querySelectorAll(".nav-btn").forEach(btn => {
       btn.addEventListener("click", () => {
@@ -475,12 +701,94 @@
       });
     });
 
+    const btnModoGrabacion = document.getElementById("btn-modo-grabacion");
+    if (btnModoGrabacion) {
+      btnModoGrabacion.addEventListener("click", () => {
+        const activado = !document.body.classList.contains("modo-grabacion");
+        document.body.classList.toggle("modo-grabacion", activado);
+        actualizarControlModoGrabacion(activado);
+        UI.mostrarSeccion("batalla");
+      });
+    }
+
+    const btnSonidos = document.getElementById("btn-sonidos");
+    if (btnSonidos) {
+      btnSonidos.addEventListener("click", () => {
+        actualizarControlSonidos(window.Sonidos.alternar());
+      });
+    }
+
+    const btnGuardarEpisodio = document.getElementById("btn-guardar-episodio");
+    if (btnGuardarEpisodio) {
+      btnGuardarEpisodio.addEventListener("click", () => {
+        const inputEpisodio = document.getElementById("input-episodio");
+        const episodio = inputEpisodio ? Number(inputEpisodio.value) : NaN;
+        if (!Number.isSafeInteger(episodio) || episodio < 1) {
+          UI.mostrarEstado("El episodio debe ser un número entero mayor que cero.", "error");
+          return;
+        }
+
+        const episodioAnterior = estado.episodio;
+        estado.episodio = episodio;
+        if (!Storage.guardar(estado)) {
+          estado.episodio = episodioAnterior;
+          if (inputEpisodio) inputEpisodio.value = episodioAnterior;
+          UI.mostrarEstado("No se pudo guardar el episodio.", "error");
+          return;
+        }
+
+        if (!estado.pantallaBatallaLimpiada) {
+          UI.renderCabeceraBatalla(estado.episodio, estado.batallaEnEpisodio, BATALLAS_POR_EPISODIO);
+        }
+        UI.mostrarEstado(
+          `Episodio ${episodio} guardado para la próxima batalla. Se conserva el progreso ${estado.batallaEnEpisodio}/${BATALLAS_POR_EPISODIO}.`,
+          "ok"
+        );
+      });
+    }
+
+    const btnLimpiarPantallaBatalla = document.getElementById("btn-limpiar-pantalla-batalla");
+    if (btnLimpiarPantallaBatalla) {
+      btnLimpiarPantallaBatalla.addEventListener("click", () => {
+        const botonBatalla = document.getElementById("btn-iniciar");
+        if (botonBatalla && botonBatalla.disabled) {
+          UI.mostrarEstado("Espera a que termine la batalla antes de limpiar la pantalla.", "error");
+          return;
+        }
+
+        const pantallaYaLimpiada = estado.pantallaBatallaLimpiada;
+        const progresoAnterior = estado.batallaEnEpisodio;
+        estado.pantallaBatallaLimpiada = true;
+        estado.batallaEnEpisodio = 0;
+        if (!Storage.guardar(estado)) {
+          estado.pantallaBatallaLimpiada = pantallaYaLimpiada;
+          estado.batallaEnEpisodio = progresoAnterior;
+          UI.mostrarEstado("No se pudo guardar el cambio de pantalla.", "error");
+          return;
+        }
+
+        batallaActual = null;
+        UI.limpiarPantallaBatalla();
+        actualizarControlBatalla(false);
+        UI.mostrarEstado(
+          "Pantalla limpiada y contador reiniciado a 0; la próxima batalla será 1/3. Se conservan el historial y la clasificación.",
+          "ok"
+        );
+      });
+    }
+
     // Nueva batalla (botón INICIAR)
     const btnIniciar = document.getElementById("btn-iniciar");
     if (btnIniciar) {
       btnIniciar.addEventListener("click", () => {
-        btnIniciar.disabled = true;
-        generarBatalla("aleatoria");
+        window.Sonidos.reproducir("inicio");
+        actualizarControlBatalla(true);
+        let batallaIniciada = false;
+        try {
+          batallaIniciada = generarBatalla("aleatoria");
+        } finally {
+          if (!batallaIniciada) actualizarControlBatalla(false);
+        }
       });
     }
 
@@ -551,7 +859,21 @@
       a.download = "espanaenguerra_export_" + new Date().toISOString().slice(0, 10) + ".json";
       a.click();
       URL.revokeObjectURL(url);
-      UI.mostrarEstado("Datos exportados.");
+    });
+
+    document.getElementById("btn-descargar-creditos").addEventListener("click", () => {
+      const atribuciones = municipiosBase
+        .filter(m => m.image && m.imageCredit && m.imageLicense && m.imageSource)
+        .map(m => `${m.name}: ${m.imageCredit} (${m.imageLicense}) — ${m.imageSource}`)
+        .join("\r\n");
+      const blob = new Blob(["\uFEFF", atribuciones], { type: "text/plain;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "creditos-imagenes-espana-en-guerra.txt";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      UI.mostrarEstado("Atribuciones descargadas para la descripción del vídeo.", "ok");
     });
 
     // Configuración: importar
@@ -567,7 +889,9 @@
           const importado = JSON.parse(ev.target.result);
           if (!importado || !importado.municipios) throw new Error("Formato inválido");
           estado = importado;
-          rangos = estado.rangos || calcularRangosDesdeMunicipios(estado.municipios);
+              sincronizarDatosMuestra(estado, true);
+              rangos = calcularRangosDesdeMunicipios(estado.municipios);
+              estado.rangos = rangos;
           Storage.guardar(estado);
           municipiosBase = estado.municipios.map(m => ({
             id: m.id,
@@ -576,9 +900,17 @@
             autonomousCommunity: m.comunidad,
             population: Number(m.poblacion) || 0,
             surface: Number(m.superficie) || 0,
+            populationYear: m.populationYear,
+            populationSource: m.populationSource,
+            surfaceSource: m.surfaceSource,
+            image: m.image,
+            imageCredit: m.imageCredit,
+            imageLicense: m.imageLicense,
+            imageSource: m.imageSource,
             provisional: m.provisional,
           }));
           UI.renderFiltrosTerritoriales(municipiosBase);
+          actualizarResumenMunicipios();
           UI.mostrarEstado("Datos importados correctamente.", "ok");
         } catch (err) {
           console.error(err);
@@ -603,6 +935,7 @@
       estado = window.estadoInicial(municipiosBase, rangos);
       Storage.guardar(estado);
       UI.renderFiltrosTerritoriales(municipiosBase);
+      actualizarResumenMunicipios();
       UI.mostrarEstado("Municipios de muestra recargados.", "ok");
     });
   }

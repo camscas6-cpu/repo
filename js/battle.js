@@ -32,12 +32,9 @@ function seleccionarAleatorios(municipios, ultimaBatalla, evitarRepetidos = true
     const mismoPar = idsUlt.has(a.id) && idsUlt.has(b.id);
 
     if (mismoPar && municipios.length > 2) {
-      for (let k = 2; k < indices.length; k++) {
-        const candB = municipios[indices[k]];
-        if (!idsUlt.has(candB.id) || candB.id !== a.id) {
-          b = candB;
-          break;
-        }
+      const alternativas = municipios.filter(m => m.id !== a.id && m.id !== b.id);
+      if (alternativas.length > 0) {
+        b = alternativas[Math.floor(Math.random() * alternativas.length)];
       }
     }
   }
@@ -120,12 +117,7 @@ function prepararDatosBatalla(munA, munB, rangos) {
 }
 
 /**
- * Resuelve una batalla basada en la diferencia de poder final.
- *
- * Sistema probabilístico equilibrado:
- * - Usa función sigmoide para convertir diferencia de poder en probabilidad
- * - Empate con probabilidad fija pequeña (6%)
- * - Evita probabilidades extremas por diferencias pequeñas
+ * Resuelve una batalla según el poder final. Si ambos poderes son iguales, hay empate.
  *
  * @param {number} poderA - Poder final del municipio A
  * @param {number} poderB - Poder final del municipio B
@@ -133,37 +125,14 @@ function prepararDatosBatalla(munA, munB, rangos) {
  */
 function resolverBatalla(poderA, poderB) {
   const diferencia = poderA - poderB;
-
-  // Función sigmoide: escala 25 significa que una diferencia de 25
-  // puntos da ~73% de probabilidad al más fuerte
-  const escala = 25;
-  const probA = 1 / (1 + Math.exp(-diferencia / escala));
-
-  // Probabilidad de empate fija (6%)
-  const probEmpate = 0.06;
-
-  const r = Math.random();
-
-  let ganador; // 'A' | 'B' | null
-
-  if (r < probEmpate) {
-    ganador = null; // empate
-  } else if (r < probEmpate + probA * (1 - probEmpate)) {
-    ganador = 'A';
-  } else {
-    ganador = 'B';
-  }
-
+  const ganador = diferencia > 0 ? 'A' : diferencia < 0 ? 'B' : null;
   const margen = Math.abs(diferencia);
-  const sorpresa = Math.abs(diferencia) > 15 &&
-    ((ganador === 'A' && diferencia < 0) || (ganador === 'B' && diferencia > 0));
 
   return {
     ganador,
     margen: Math.round(margen * 10) / 10,
     diferenciaPoder: diferencia,
-    probA: Math.round(probA * 1000) / 10, // porcentaje con 1 decimal
-    sorpresa,
+    sorpresa: false,
   };
 }
 

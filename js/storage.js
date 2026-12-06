@@ -13,6 +13,7 @@ function estadoInicial(municipios, rangos) {
   return {
     version: VERSION,
     episodio: 1,
+    batallaEnEpisodio: 1,
     partidosTotales: 0,
     rangos: rangos,
     municipios: municipios.map(m => ({
@@ -22,6 +23,13 @@ function estadoInicial(municipios, rangos) {
       comunidad: m.autonomousCommunity,
       poblacion: m.population,
       superficie: m.surface,
+      populationYear: m.populationYear,
+      populationSource: m.populationSource,
+      surfaceSource: m.surfaceSource,
+      image: m.image,
+      imageCredit: m.imageCredit,
+      imageLicense: m.imageLicense,
+      imageSource: m.imageSource,
       provisional: m.provisional,
       partidosJugados: 0,
       victorias: 0,
@@ -31,6 +39,7 @@ function estadoInicial(municipios, rangos) {
     })),
     historial: [],
     ultimaBatalla: null,
+    pantallaBatallaLimpiada: false,
     configuracion: {
       evitarRepetidosConsecutivos: true,
     },
@@ -61,8 +70,10 @@ const Storage = {
   guardar(estado) {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(estado));
+      return true;
     } catch (e) {
       console.warn("[Storage] No se pudo guardar en LocalStorage:", e);
+      return false;
     }
   },
 

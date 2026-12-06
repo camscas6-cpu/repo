@@ -81,9 +81,100 @@ const UI = {
 
   // ---------- Pantalla de batalla ----------
 
-  renderCabeceraBatalla(episodio) {
-    const el = this.obtenerElemento("episodio-num");
-    if (el) el.textContent = episodio;
+  renderCabeceraBatalla(episodio, numeroBatalla, totalBatallas) {
+    const episodioEl = this.obtenerElemento("episodio-num");
+    const batallaEl = this.obtenerElemento("batalla-progreso");
+    if (episodioEl) episodioEl.textContent = episodio;
+    if (batallaEl) batallaEl.textContent = `Batalla ${numeroBatalla}/${totalBatallas}`;
+  },
+
+  limpiarPantallaBatalla() {
+    ["a", "b"].forEach(lado => {
+      const card = this.obtenerElemento("card-" + lado);
+      const nombre = this.obtenerElemento("nombre-" + lado);
+      const ubicacion = this.obtenerElemento("ubicacion-" + lado);
+      const imagen = this.obtenerElemento("imagen-" + lado);
+      const poder = this.obtenerElemento("poder-" + lado);
+      const stats = this.obtenerElemento("estadisticas-" + lado);
+      const estado = this.obtenerElemento("estado-" + lado);
+
+      if (card) {
+        card.classList.remove("winner", "loser");
+        card.style.borderColor = "";
+        card.style.boxShadow = "";
+      }
+      if (nombre) nombre.textContent = "-";
+      if (ubicacion) ubicacion.textContent = "-";
+      if (imagen) {
+        imagen.className = "municipio-imagen";
+        imagen.innerHTML = '<div class="placeholder-img">-</div>';
+      }
+      if (poder) poder.textContent = "-";
+      if (stats) {
+        this.renderEstadisticasBatalla(stats, {
+          population: "-",
+          surface: "-",
+          sue: "-",
+          bon: "-",
+        });
+      }
+      if (estado) {
+        estado.textContent = "-";
+        estado.className = "estado limpio";
+        estado.style.color = "";
+        estado.style.textShadow = "";
+      }
+    });
+
+    const episodio = this.obtenerElemento("episodio-num");
+    const progreso = this.obtenerElemento("batalla-progreso");
+    if (episodio) episodio.textContent = "-";
+    if (progreso) progreso.textContent = "Batalla -";
+
+    const anuncio = this.obtenerElemento("resultado-batalla-a11y");
+    if (anuncio) anuncio.textContent = "";
+  },
+
+  renderEstadisticasBatalla(contenedor, municipio) {
+    const campos = [
+      { clave: "population", etiqueta: `POB ${municipio.populationYear || ""}`.trim() },
+      { clave: "surface", etiqueta: "SUP km²" },
+      { clave: "sue", etiqueta: "SUE" },
+      { clave: "bon", etiqueta: "BON" },
+    ];
+
+    contenedor.textContent = "";
+    campos.forEach(campo => {
+      const stat = document.createElement("div");
+      stat.className = "stat";
+
+      const valor = document.createElement("div");
+      valor.className = "stat-valor";
+      const dato = municipio[campo.clave];
+      let valorFormateado = "-";
+      if (dato !== undefined && dato !== null && dato !== "-") {
+        if (campo.clave === "population") {
+          valorFormateado = Number(dato).toLocaleString("es-ES");
+        } else if (campo.clave === "surface") {
+          valorFormateado = Number(dato).toLocaleString("es-ES", {
+            maximumFractionDigits: 2,
+          });
+        } else {
+          valorFormateado = campo.clave === "bon" ? "×" + dato : dato;
+        }
+      } else if (dato === "-") {
+        valorFormateado = "-";
+      }
+      valor.textContent = valorFormateado;
+
+      const etiqueta = document.createElement("div");
+      etiqueta.className = "stat-nombre";
+      etiqueta.textContent = campo.etiqueta;
+
+      stat.appendChild(valor);
+      stat.appendChild(etiqueta);
+      contenedor.appendChild(stat);
+    });
   },
 
   // ---------- Animación tipo slot / ruleta ----------
@@ -107,8 +198,9 @@ const UI = {
    * @param {Array} todosMunicipios - Lista de todos los municipios para mostrar nombres aleatorios durante la ruleta
    * @param {Function} onFinish - Callback cuando termina toda la animación (una sola vez)
    * @param {number} delayMs - Retraso adicional antes de finalizar (ms). B empieza junto a A pero termina más tarde.
+   * @param {Function} onSound - Callback de sincronización de sonido para los pasos y cierres de cada ruleta.
    */
-  animarSlotMunicipio(elNombre, elUbicacion, elPoder, elStats, municipioFinal, todosMunicipios, onFinish, delayMs = 0) {
+  animarSlotMunicipio(elNombre, elUbicacion, elPoder, elStats, municipioFinal, todosMunicipios, onFinish, delayMs = 0, onSound = null) {
     // ========== PARÁMETROS DE NOMBRE (aprox. 2 segundos) ==========
     const nombreIteraciones = 20;
     const nombreIntervaloBase = 50;   // ms inicial (muy rápido)
@@ -125,22 +217,19 @@ const UI = {
     const fuerzaIntervaloMax = 250;   // ms final (lento)
 
     // Valores definitivos del municipio final (provenientes del motor de batalla)
-    const basePob = Number(municipioFinal.pobNorm) || 0;
-    const baseSup = Number(municipioFinal.supNorm) || 0;
+    const basePob = Number(municipioFinal.population) || 0;
+    const baseSup = Number(municipioFinal.surface) || 0;
     const baseSue = Number(municipioFinal.sue) || 0;
     const baseBon = Number(municipioFinal.bon) || 1.0;
     const poderFinal = Number(municipioFinal.poderFinal) || 0;
+    const reducirMovimiento = window.matchMedia &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     // Lista de nombres para la ruleta visual
     const nombresLista = (todosMunicipios || []).map(m => m.name);
 
     // Estadísticas iniciales: todo oculto
-    elStats.innerHTML = `
-      <div class="stat"><div class="stat-valor">—</div><div class="stat-nombre">POB</div></div>
-      <div class="stat"><div class="stat-valor">—</div><div class="stat-nombre">SUP</div></div>
-      <div class="stat"><div class="stat-valor">—</div><div class="stat-nombre">SUE</div></div>
-      <div class="stat"><div class="stat-valor">—</div><div class="stat-nombre">BON</div></div>
-    `;
+    this.renderEstadisticasBatalla(elStats, {});
 
     let nombreIter = 0;
     let sueBonIter = 0;
@@ -164,28 +253,14 @@ const UI = {
       elUbicacion.textContent = `${municipioFinal.province || "—"}, ${municipioFinal.autonomousCommunity || "—"}`;
 
       // Mostrar POB, SUP, SUE, BON fijos (definitivos del motor)
-      elStats.innerHTML = "";
-      const campos = [
-        { clave: "pobNorm", label: "POB" },
-        { clave: "supNorm", label: "SUP" },
-        { clave: "sue", label: "SUE" },
-        { clave: "bon", label: "BON", formato: v => "×" + v },
-      ];
-      campos.forEach(c => {
-        const el = document.createElement("div");
-        el.className = "stat";
-        const valor = c.formato ? c.formato(municipioFinal[c.clave]) : municipioFinal[c.clave];
-        el.innerHTML = `<div class="stat-valor">${valor !== undefined && valor !== null ? valor : "?"}</div>
-                        <div class="stat-nombre">${c.label}</div>`;
-        elStats.appendChild(el);
-      });
+      this.renderEstadisticasBatalla(elStats, municipioFinal);
 
       // Mostrar poder final
       elPoder.textContent = poderFinal !== 0 ? poderFinal : "-";
 
       // Llamar onFinish con el delay adicional (para B: más tarde que A)
       if (onFinish) {
-        if (delayMs > 0) {
+        if (delayMs > 0 && !reducirMovimiento) {
           setTimeout(() => onFinish(), delayMs);
         } else {
           onFinish();
@@ -193,12 +268,21 @@ const UI = {
       }
     };
 
+    if (reducirMovimiento) {
+      nombreTerminado = true;
+      sueBonTerminado = true;
+      fuerzaTerminada = true;
+      finalizarTodo();
+      return;
+    }
+
     // ========== PASO 1: NOMBRE (20 iteraciones, 50ms → 400ms, easing cuadrático) ==========
     const ejecutarNombre = () => {
       if (nombreIter >= nombreIteraciones) {
         nombreTerminado = true;
         elNombre.textContent = municipioFinal.name || "—";
         elUbicacion.textContent = `${municipioFinal.province || "—"}, ${municipioFinal.autonomousCommunity || "—"}`;
+        if (onSound) onSound("fijar", "municipios");
         ejecutarSueBon();
         return;
       }
@@ -211,6 +295,7 @@ const UI = {
       elNombre.textContent = nombreAleatorio;
       elUbicacion.textContent = "";
       elPoder.textContent = "-";
+      if (onSound) onSound("paso", "municipios", intervaloActual);
 
       nombreIter++;
       nombreTimeout = setTimeout(ejecutarNombre, intervaloActual);
@@ -220,6 +305,8 @@ const UI = {
     const ejecutarSueBon = () => {
       if (sueBonIter >= sueBonIteraciones) {
         sueBonTerminado = true;
+        this.renderEstadisticasBatalla(elStats, municipioFinal);
+        if (onSound) onSound("fijar", "suerte-bonificacion");
         ejecutarFuerza();
         return;
       }
@@ -231,12 +318,14 @@ const UI = {
       const sueAleatorio = Math.round(Math.random() * 100);
       const bonAleatorio = [0.8, 0.9, 1.0, 1.1, 1.2, 1.5][Math.floor(Math.random() * 6)];
 
-      elStats.innerHTML = `
-        <div class="stat"><div class="stat-valor">${basePob}</div><div class="stat-nombre">POB</div></div>
-        <div class="stat"><div class="stat-valor">${baseSup}</div><div class="stat-nombre">SUP</div></div>
-        <div class="stat"><div class="stat-valor">${sueAleatorio}</div><div class="stat-nombre">SUE</div></div>
-        <div class="stat"><div class="stat-valor">×${bonAleatorio}</div><div class="stat-nombre">BON</div></div>
-      `;
+      UI.renderEstadisticasBatalla(elStats, {
+        population: basePob,
+        surface: baseSup,
+        populationYear: municipioFinal.populationYear,
+        sue: sueAleatorio,
+        bon: bonAleatorio,
+      });
+      if (onSound) onSound("paso", "suerte-bonificacion", intervaloActual);
 
       sueBonIter++;
       sueBonTimeout = setTimeout(ejecutarSueBon, intervaloActual);
@@ -294,6 +383,17 @@ const UI = {
       const img = document.createElement("img");
       img.src = municipio.image;
       img.alt = municipio.name || "";
+      img.loading = "eager";
+      img.decoding = "async";
+      img.onerror = () => {
+        if (img.parentElement !== imagen) return;
+        imagen.className = "municipio-imagen";
+        imagen.innerHTML = "";
+        const ph = document.createElement("div");
+        ph.className = "placeholder-img";
+        ph.textContent = (municipio.name || "?").charAt(0).toUpperCase();
+        imagen.appendChild(ph);
+      };
       imagen.classList.add("escut");
       imagen.appendChild(img);
     } else {
@@ -303,22 +403,7 @@ const UI = {
       imagen.appendChild(ph);
     }
 
-    // Estadísticas resumidas: POB, SUP, SUE, BON
-    stats.innerHTML = "";
-    const campos = [
-      { clave: "pobNorm", label: "POB" },
-      { clave: "supNorm", label: "SUP" },
-      { clave: "sue", label: "SUE" },
-      { clave: "bon", label: "BON", formato: v => "×" + v },
-    ];
-    campos.forEach(c => {
-      const el = document.createElement("div");
-      el.className = "stat";
-      const valor = c.formato ? c.formato(municipio[c.clave]) : municipio[c.clave];
-      el.innerHTML = `<div class="stat-valor">${this.escapeHtml(valor !== undefined ? valor : "?")}</div>
-                      <div class="stat-nombre">${this.escapeHtml(c.label)}</div>`;
-      stats.appendChild(el);
-    });
+    this.renderEstadisticasBatalla(stats, municipio);
 
     // Estado visual (ganador/perdedor)
     // estado puede ser: 'ganador', 'perdedor', null (empate), undefined
@@ -337,6 +422,9 @@ const UI = {
       estadoEl.classList.add("perdedor");
       card.classList.add("loser");
       card.classList.remove("winner");
+    } else if (estadoFinal === "empate") {
+      estadoEl.textContent = "EMPATE";
+      estadoEl.classList.add("empate");
     } else {
       estadoEl.textContent = "";
       card.classList.remove("winner", "loser");
