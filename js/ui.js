@@ -89,50 +89,21 @@ const UI = {
   },
 
   limpiarPantallaBatalla() {
-    ["a", "b"].forEach(lado => {
-      const card = this.obtenerElemento("card-" + lado);
-      const nombre = this.obtenerElemento("nombre-" + lado);
-      const ubicacion = this.obtenerElemento("ubicacion-" + lado);
-      const imagen = this.obtenerElemento("imagen-" + lado);
-      const poder = this.obtenerElemento("poder-" + lado);
-      const stats = this.obtenerElemento("estadisticas-" + lado);
-      const estado = this.obtenerElemento("estado-" + lado);
-
-      if (card) {
-        card.classList.remove("winner", "loser");
-        card.style.borderColor = "";
-        card.style.boxShadow = "";
-      }
-      if (nombre) nombre.textContent = "-";
-      if (ubicacion) ubicacion.textContent = "-";
-      if (imagen) {
-        imagen.className = "municipio-imagen";
-        imagen.innerHTML = '<div class="placeholder-img">-</div>';
-      }
-      if (poder) poder.textContent = "-";
-      if (stats) {
-        this.renderEstadisticasBatalla(stats, {
-          population: "-",
-          surface: "-",
-          sue: "-",
-          bon: "-",
-        });
-      }
-      if (estado) {
-        estado.textContent = "-";
-        estado.className = "estado limpio";
-        estado.style.color = "";
-        estado.style.textShadow = "";
-      }
-    });
+    if (window.BattleView) {
+      window.BattleView.clear();
+    } else {
+      ["a", "b"].forEach(lado => {
+        const nombre = this.obtenerElemento("nombre-" + lado);
+        const vida = this.obtenerElemento("vida-texto-" + lado);
+        if (nombre) nombre.textContent = "—";
+        if (vida) vida.textContent = "— HP";
+      });
+    }
 
     const episodio = this.obtenerElemento("episodio-num");
     const progreso = this.obtenerElemento("batalla-progreso");
     if (episodio) episodio.textContent = "-";
     if (progreso) progreso.textContent = "Batalla -";
-
-    const anuncio = this.obtenerElemento("resultado-batalla-a11y");
-    if (anuncio) anuncio.textContent = "";
   },
 
   renderEstadisticasBatalla(contenedor, municipio) {
@@ -474,7 +445,7 @@ const UI = {
         <th>E</th>
         <th>D</th>
         <th>Pts</th>
-        <th>Poder</th>
+        <th>Victorias %</th>
       </tr>
     `;
     tabla.appendChild(thead);
@@ -506,7 +477,10 @@ const UI = {
       tdPts.innerHTML = "<strong>" + this.formatearNumero(m.puntos) + "</strong>";
       tr.appendChild(tdPts);
 
-      tr.appendChild(this.crearElemento("td", { texto: this.formatearNumero(m.poder) }));
+      const porcentajeVictorias = m.partidosJugados
+        ? `${Math.round((m.victorias / m.partidosJugados) * 100)}%`
+        : "—";
+      tr.appendChild(this.crearElemento("td", { texto: porcentajeVictorias }));
 
       fragmento.appendChild(tr);
     });
@@ -690,6 +664,13 @@ const UI = {
         " • " +
         this.escapeHtml(fechaTexto);
 
+      if (Number.isFinite(b.duracion)) {
+        const segundos = Math.floor(b.duracion);
+        const duracion = `${Math.floor(segundos / 60)}:${String(segundos % 60).padStart(2, "0")}`;
+        const hp = b.ganador === "A" ? b.vidaFinalA : b.ganador === "B" ? b.vidaFinalB : null;
+        lineaMeta.appendChild(document.createTextNode(` • ${duracion} · ${hp} HP restantes`));
+      }
+
       if (b.sorpresa) {
         const sorpresaSpan = document.createElement("span");
         sorpresaSpan.style.color = "var(--accent)";
@@ -727,8 +708,13 @@ const UI = {
       { label: "Victorias", valor: stats.totalVictorias },
       { label: "Empates", valor: stats.totalEmpates },
       { label: "Derrotas", valor: stats.totalDerrotas },
-      { label: "Poder promedio", valor: stats.poderPromedio },
-      { label: "Sorpresas", valor: stats.sorpresas },
+      {
+        label: "Duración media",
+        valor: stats.duracionMedia
+          ? `${String(Math.floor(stats.duracionMedia / 60)).padStart(2, "0")}:${String(stats.duracionMedia % 60).padStart(2, "0")}`
+          : "—",
+      },
+      { label: "Batallas a muerte súbita", valor: stats.muertesSubitas },
       {
         label: "Más victorias",
         valor: stats.masVictorias
@@ -745,7 +731,11 @@ const UI = {
 
       const valorDiv = document.createElement("div");
       valorDiv.className = "valor";
-      valorDiv.textContent = this.formatearNumero(t.valor);
+      if (typeof t.valor === "number") {
+        valorDiv.textContent = this.formatearNumero(t.valor);
+      } else {
+        valorDiv.textContent = t.valor == null || t.valor === "" ? "—" : String(t.valor);
+      }
       card.appendChild(valorDiv);
 
       const labelDiv = document.createElement("div");

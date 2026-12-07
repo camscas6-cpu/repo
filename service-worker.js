@@ -1,4 +1,4 @@
-const CACHE_NAME = "espana-en-guerra-v5";
+const CACHE_NAME = "espana-en-guerra-v6";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -12,6 +12,8 @@ const APP_SHELL = [
   "./js/storage.js",
   "./js/stats.js",
   "./js/battle.js",
+  "./js/simulation.js",
+  "./js/battle-view.js",
   "./js/league.js",
   "./js/ui.js",
   "./js/sonidos.js",

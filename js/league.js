@@ -87,13 +87,14 @@ function estadisticasGlobales(estado) {
   const totalEmpates = municipios.reduce((s, m) => s + m.empates, 0);
   const totalDerrotas = municipios.reduce((s, m) => s + m.derrotas, 0);
   const partidosJugados = municipios.reduce((s, m) => s + m.partidosJugados, 0);
-  const poderPromedio = totalMunicipios
-    ? Math.round((municipios.reduce((s, m) => s + (m.poder || 0), 0) / totalMunicipios) * 10) / 10
+  const duraciones = historial.map(batalla => Number(batalla.duracion))
+    .filter(duracion => Number.isFinite(duracion) && duracion > 0);
+  const duracionMedia = duraciones.length
+    ? Math.round(duraciones.reduce((suma, duracion) => suma + duracion, 0) / duraciones.length)
     : 0;
 
   const masVictorias = [...municipios].sort((a, b) => b.victorias - a.victorias)[0];
-  const masPoder = [...municipios].sort((a, b) => b.poder - a.poder)[0];
-  const sorpresas = historial.filter(h => h.sorpresa).length;
+  const muertesSubitas = historial.filter(batalla => batalla.motivoFinal === "overtime").length;
 
   return {
     totalMunicipios,
@@ -102,10 +103,9 @@ function estadisticasGlobales(estado) {
     totalEmpates,
     totalDerrotas,
     partidosJugados,
-    poderPromedio,
+    duracionMedia,
+    muertesSubitas,
     masVictorias: masVictorias ? { nombre: masVictorias.nombre, victorias: masVictorias.victorias } : null,
-    masPoder: masPoder ? { nombre: masPoder.nombre, poder: masPoder.poder } : null,
-    sorpresas,
   };
 }
 

@@ -2,7 +2,7 @@
   "id": "./",
   "name": "España en Guerra",
   "short_name": "España en Guerra",
-  "description": "Enfrenta municipios de España en batallas de fuerza y estadísticas.",
+  "description": "Simula batallas físicas de supervivencia entre municipios españoles.",
   "lang": "es",
   "start_url": "./",
   "scope": "./",

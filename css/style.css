@@ -175,22 +175,27 @@ body {
 }
 
 /* ============================================================
-   PANTALLA DE BATALLA — Mobile-First 9:16 (optimizada TikTok)
+   PANTALLA DE BATALLA — Arena física 2D
    ============================================================ */
 .pantalla-batalla {
   padding: 0;
   min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior-y: contain;
+  overflow: hidden;
   background: var(--bg);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: stretch;
-  position: relative;
 }
 
-.pantalla-batalla > * { position: relative; z-index: 1; }
+.batalla-central {
+  width: min(100%, 760px);
+  height: 100%;
+  min-height: 0;
+  margin: 0 auto;
+  padding: 8px 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: space-evenly;
+  gap: clamp(4px, 0.9vh, 10px);
+}
 
 .btn-iniciar {
   background: var(--panel);
@@ -239,160 +244,219 @@ body {
   white-space: nowrap;
 }
 
-/* Zona central de batalla */
-.batalla-central {
-  flex: 1 0 auto;
-  width: 100%;
-  max-width: 430px;
+.arena-cabecera {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  padding: 14px 10px;
-  position: relative;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 40px;
 }
 
-.municipio-card {
-  width: 100%;
-  max-width: 300px;
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  padding: 9px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s;
-  position: relative;
-}
-
-.municipio-card.winner {
-  border-color: var(--ganador);
-  box-shadow: 0 0 32px var(--ganador);
-  background: linear-gradient(135deg, rgba(0,242,255,0.08) 0%, rgba(19,23,32,1) 100%);
-}
-
-.municipio-card.loser {
-  border-color: var(--border);
-  box-shadow: none;
-  background: var(--panel);
-}
-
-.municipio-header { margin-bottom: 5px; }
-
-.nombre {
-  font-size: 1.15rem;
-  font-weight: 800;
-  color: var(--text);
-  line-height: 1.2;
-}
-
-.ubicacion {
-  font-size: 0.72rem;
-  color: var(--text-muted);
-  margin-top: 3px;
-  line-height: 1.3;
-}
-
-.municipio-imagen {
-  width: calc(100% - 4px); aspect-ratio: 4 / 1.6;
-  min-height: 84px;
-  border-radius: 10px;
-  border: 2px solid var(--border);
-  background: #1f2633;
-  display: flex; align-items: center; justify-content: center;
-  margin-bottom: 0; overflow: hidden; position: relative;
-}
-
-.municipio-imagen img { width: 100%; height: 100%; object-fit: contain; display: none; }
-.municipio-imagen .placeholder-img { font-size: 1.75rem; color: var(--text-muted); display: flex; font-weight: 800; }
-.municipio-imagen.escut img { display: block; }
-.municipio-imagen.escut .placeholder-img { display: none; }
-
-.municipio-poder {
-  margin: 8px 0;
-}
-
-.municipio-poder .label {
-  font-size: 0.62rem;
-  text-transform: uppercase; letter-spacing: 1.2px;
-  color: var(--text-muted);
-}
-
-.municipio-poder .valor {
-  font-size: 1.7rem;
+.arena-etiqueta {
+  display: block;
+  color: var(--accent);
+  font-size: 0.58rem;
   font-weight: 900;
+  letter-spacing: 1.2px;
+}
+
+.arena-evento {
+  min-height: 1.2em;
+  max-width: min(70vw, 480px);
+  overflow: hidden;
   color: var(--text);
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.arena-tiempo {
+  color: var(--accent);
+  font-size: 1.3rem;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 12px var(--accent-glow);
+}
+
+.arena-participante {
+  --color-equipo: #e34b5f;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 58px;
+  padding: 6px 9px;
+  overflow: hidden;
+  background: linear-gradient(100deg, rgba(19, 23, 32, 0.98), rgba(27, 33, 45, 0.88));
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--color-equipo);
+  border-radius: 12px;
+  transition: border-color 0.2s, box-shadow 0.2s, opacity 0.2s;
+}
+
+.arena-participante.equipo-b {
+  --color-equipo: #39a9ff;
+}
+
+.arena-participante.winner {
+  border-color: var(--ganador);
+  box-shadow: 0 0 18px rgba(57, 230, 107, 0.28);
+}
+
+.arena-participante.loser { opacity: 0.65; }
+
+.arena-escudo-contenedor {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  overflow: hidden;
+  background: #f3f4f6;
+  border: 2px solid var(--color-equipo);
+  border-radius: 50%;
+}
+
+.arena-escudo {
+  display: none;
+  width: 100%;
+  height: 100%;
+  padding: 4px;
+  object-fit: contain;
+}
+
+.arena-escudo-contenedor.tiene-escudo .arena-escudo { display: block; }
+.arena-escudo-contenedor.tiene-escudo .arena-escudo-placeholder { display: none; }
+.arena-escudo-placeholder { color: #242a33; font-size: 1.15rem; font-weight: 900; }
+
+.arena-datos-participante { min-width: 0; }
+.arena-identidad {
+  display: block;
+  min-width: 0;
+  margin-bottom: 4px;
+}
+
+.arena-nombre {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--text);
+  font-size: clamp(0.72rem, 3.2vw, 0.86rem);
+  font-weight: 900;
+  line-height: 1.05;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.arena-ubicacion {
+  display: block;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 0.55rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.arena-vida-fila {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.arena-vida {
+  flex: 1;
+  height: 7px;
+  overflow: hidden;
+  background: #303746;
+  border-radius: 99px;
+}
+
+.arena-vida-relleno {
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, #39e66b, #b8ed50);
+  border-radius: inherit;
+  transition: width 0.12s linear, background 0.15s;
+}
+
+.arena-vida-relleno.vida-baja { background: linear-gradient(90deg, #ff4d6d, #ffb347); }
+.arena-vida-texto {
+  min-width: 45px;
+  color: var(--text);
+  font-size: 0.62rem;
+  font-weight: 900;
+  text-align: right;
   font-variant-numeric: tabular-nums;
 }
 
-.municipio-card.winner .municipio-poder .valor {
-  color: var(--text);
-  text-shadow: 0 0 6px var(--ganador), 0 0 16px rgba(57, 230, 107, 0.75);
-}
-.municipio-card.loser .municipio-poder .valor {
-  color: var(--text);
-  text-shadow: 0 0 6px var(--perdedor), 0 0 16px rgba(255, 77, 109, 0.75);
-}
-
-.estadisticas {
-  display: flex; justify-content: center; gap: 6px;
-  width: 120%; margin-bottom: 5px; flex-wrap: wrap;
-}
-
-.stat {
-  background: var(--panel-hover);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 4px 6px;
-  min-width: 48px; text-align: center;
-}
-
-.stat .stat-valor { font-weight: 800; font-size: 0.8rem; color: var(--text); }
-.stat .stat-nombre { font-size: 0.5rem; text-transform: uppercase; color: var(--text-muted); margin-top: 2px; }
-
-.estado {
-  font-size: 0.75rem;
+.arena-estado {
+  min-width: 54px;
+  color: transparent;
+  font-size: 0.55rem;
   font-weight: 900;
-  text-transform: uppercase; letter-spacing: 1px;
-  margin-top: 4px;
+  text-align: right;
   white-space: nowrap;
-  opacity: 0; transition: opacity 0.3s ease;
 }
 
-.estado.ganador {
-  color: var(--ganador);
-  text-shadow: 0 0 8px var(--ganador);
-  opacity: 1;
-}
-.estado.perdedor {
-  color: var(--perdedor);
-  text-shadow: 0 0 8px var(--perdedor);
-  opacity: 1;
+.arena-estado.ganador { color: var(--ganador); }
+.arena-estado.eliminado { color: var(--perdedor); }
+
+.arena-contenedor {
+  position: relative;
+  align-self: center;
+  flex: 0 0 auto;
+  width: min(92vw, 52dvh, 520px);
+  aspect-ratio: 1;
+  filter: drop-shadow(0 10px 24px rgba(0, 0, 0, 0.32));
 }
 
-/* VS central */
-.vs {
-  font-size: 2rem;
+#arena-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.arena-resultado {
+  position: absolute;
+  right: 6%;
+  bottom: 8%;
+  left: 6%;
+  padding: 8px 10px;
+  color: #fff;
+  background: rgba(17, 24, 39, 0.9);
+  border: 1px solid rgba(241, 191, 0, 0.6);
+  border-radius: 10px;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.35);
+  font-size: 0.66rem;
   font-weight: 900;
-  color: var(--vs);
-  text-transform: uppercase; letter-spacing: 3px;
-  text-shadow: 0 0 16px var(--accent-glow);
-  margin: 10px 0;
-  user-select: none; line-height: 1;
+  letter-spacing: 0.35px;
+  text-align: center;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(5px);
+  transition: opacity 0.2s, transform 0.2s;
 }
 
-.estado.empate {
-  color: var(--empate);
+.arena-resultado.visible {
   opacity: 1;
+  transform: translateY(0);
 }
 
-.estado.limpio {
+.arena-leyenda {
+  display: flex;
+  justify-content: center;
+  gap: 13px;
+  min-height: 18px;
   color: var(--text-muted);
-  font-weight: 600;
-  opacity: 1;
+  font-size: 0.56rem;
+  font-weight: 700;
 }
+
+.arena-leyenda span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.arena-leyenda i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; }
+.leyenda-pinchos { background: #ff536d; }
+.leyenda-hojas { background: #f4a44b; }
+.leyenda-curacion { background: #39e66b; }
 
 .sr-only {
   position: absolute;
@@ -408,8 +472,9 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   .btn-iniciar,
-  .municipio-card,
-  .estado { transition: none; }
+  .arena-participante,
+  .arena-resultado,
+  .arena-vida-relleno { transition: none; }
   .btn-iniciar:active { transform: none; }
 }
 
@@ -555,15 +620,13 @@ input, select {
   .seccion-header { flex-wrap: nowrap; }
   .seccion-header h1 { font-size: 1.6rem; }
 
-  .batalla-central { max-width: 600px; padding: 28px 20px; }
-  .municipio-card { max-width: 300px; padding: 12px; }
-  .municipio-imagen .placeholder-img { font-size: 2.6rem; }
-  .vs { font-size: 3rem; margin: 18px 0; }
-  .estadisticas { gap: 14px; }
-  .stat { min-width: 64px; padding: 6px 10px; }
-  .stat .stat-valor { font-size: 1rem; }
-  .stat .stat-nombre { font-size: 0.65rem; }
-  .municipio-poder .valor { font-size: 2.2rem; }
+  .batalla-central { max-width: 840px; padding: 12px 30px; }
+  .arena-contenedor { width: min(100%, 55dvh, 620px); }
+  .arena-participante { min-height: 66px; padding: 8px 12px; }
+  .arena-escudo-contenedor { width: 50px; height: 50px; }
+  .arena-nombre { font-size: 1rem; }
+  .arena-evento { font-size: 0.78rem; }
+  .arena-tiempo { font-size: 1.6rem; }
   .mensaje { font-size: 1.3rem; }
 
   .estadisticas-grid { grid-template-columns: repeat(4, 1fr); }
@@ -590,12 +653,13 @@ input, select {
   .btn-iniciar { padding: 6px; gap: 4px; font-size: 0.68rem; }
   .btn-menu { padding: 4px; font-size: 1.25rem; }
   .seccion-header h1 { font-size: 1.2rem; }
-  .municipio-card { max-width: 300px; padding: 8px; }
-  .municipio-imagen .placeholder-img { font-size: 2.6rem; }
-  .vs { font-size: 1.8rem; }
-  .municipio-poder .valor { font-size: 1.5rem; }
-  .estadisticas { gap: 6px; }
-  .stat { min-width: 48px; padding: 4px 6px; }
+  .batalla-central { padding-left: 8px; padding-right: 8px; }
+  .arena-participante { grid-template-columns: 38px minmax(0, 1fr) auto; gap: 6px; }
+  .arena-escudo-contenedor { width: 36px; height: 36px; }
+  .arena-identidad { gap: 4px; }
+  .arena-nombre { font-size: 0.78rem; }
+  .arena-ubicacion { font-size: 0.5rem; }
+  .arena-leyenda { gap: 8px; font-size: 0.5rem; }
 }
 
 button, input, select, a { touch-action: manipulation; }
@@ -635,83 +699,17 @@ body.modo-grabacion .pantalla-batalla {
 body.modo-grabacion .batalla-central {
   flex: 1 1 0;
   min-height: 0;
-  gap: 4px;
-  padding: 4px clamp(60px, 18.3vw, 72px) 4px 30px;
+  gap: clamp(2px, 0.6vh, 6px);
+  padding: 4px 20px;
   justify-content: space-evenly;
 }
 
-body.modo-grabacion .municipio-card {
-  align-self: flex-end;
-  flex: 1 1 0;
-  min-height: 0;
-  max-width: min(440px, 100%);
-  max-height: 48%;
-  justify-content: space-evenly;
-  padding: 3px;
-}
-
-body.modo-grabacion .municipio-header {
-  margin-bottom: 0;
-}
-
-body.modo-grabacion .nombre {
-  font-size: clamp(0.85rem, 3.6vw, 1rem);
-}
-
-body.modo-grabacion .ubicacion {
-  margin-top: 0;
-  font-size: 0.6rem;
-}
-
-body.modo-grabacion .municipio-imagen {
-  height: clamp(72px, 13dvh, 110px);
-  min-height: 0;
-  aspect-ratio: auto;
-  margin-bottom: 0;
-  flex: 0 0 auto;
-}
-
-body.modo-grabacion .municipio-poder {
-  margin: 1px 0;
-}
-
-body.modo-grabacion .municipio-poder .valor {
-  font-size: clamp(1.05rem, 3dvh, 1.3rem);
-}
-
-body.modo-grabacion .estadisticas {
-  width: 100%;
-  gap: 3px;
-  margin-bottom: 1px;
-}
-
-body.modo-grabacion .stat {
-  min-width: 42px;
-  padding: 1px 3px;
-}
-
-body.modo-grabacion .stat .stat-valor {
-  font-size: 0.68rem;
-}
-
-body.modo-grabacion .stat .stat-nombre {
-  font-size: 0.42rem;
-}
-
-body.modo-grabacion .estado {
-  margin-top: 0;
-  font-size: 0.6rem;
-  letter-spacing: 0.5px;
-}
-
-body.modo-grabacion .vs {
-  flex: 0 0 auto;
-  margin: 0;
-  font-size: 1.2rem;
+body.modo-grabacion .arena-contenedor {
+  width: min(100%, 50dvh, 520px);
 }
 
 @media (max-width: 380px) {
-  body.modo-grabacion .municipio-imagen {
-    height: clamp(64px, 11dvh, 88px);
+  body.modo-grabacion .arena-contenedor {
+    width: min(100%, 47dvh, 520px);
   }
 }

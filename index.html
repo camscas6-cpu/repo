@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ESPAÑA EN GUERRA — Todos los municipios tienen algo que demostrar</title>
-  <meta name="description" content="Enfrenta municipios de España en batallas de fuerza y estadísticas." />
+  <meta name="description" content="Simula batallas físicas de supervivencia entre municipios españoles." />
   <meta name="theme-color" content="#131720" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -45,39 +45,69 @@
     <!-- Pantalla: Batalla -->
     <section id="sec-batalla" class="section active pantalla-batalla">
       <main class="batalla-central">
-        <div class="municipio-card equipo-a" id="card-a">
-          <div class="municipio-header">
-            <h2 class="nombre" id="nombre-a">Municipio A</h2>
-            <span class="ubicacion" id="ubicacion-a">—</span>
+        <div class="arena-cabecera">
+          <div>
+            <span class="arena-etiqueta">SUPERVIVENCIA MUNICIPAL</span>
+            <div class="arena-evento" id="arena-evento" role="status" aria-live="polite">
+              Pulsa ▶ para sortear municipios y comenzar.
+            </div>
           </div>
-          <div class="municipio-imagen" id="imagen-a">
-            <div class="placeholder-img">?</div>
-          </div>
-          <div class="municipio-poder">
-            <span class="label">FUERZA</span>
-            <span class="valor" id="poder-a">0</span>
-          </div>
-          <div class="estadisticas" id="estadisticas-a"></div>
-          <div class="estado" id="estado-a"></div>
+          <div class="arena-tiempo" id="arena-tiempo" aria-label="Tiempo de batalla">00:00</div>
         </div>
 
-        <div class="vs">VS</div>
-        <div class="sr-only" id="resultado-batalla-a11y" role="status" aria-live="polite" aria-atomic="true"></div>
+        <article class="arena-participante equipo-a" id="card-a">
+          <div class="arena-escudo-contenedor" id="imagen-a">
+            <img class="arena-escudo" alt="" />
+            <span class="arena-escudo-placeholder" aria-hidden="true">A</span>
+          </div>
+          <div class="arena-datos-participante">
+            <div class="arena-identidad">
+              <h2 class="arena-nombre" id="nombre-a">Municipio A</h2>
+              <span class="arena-ubicacion" id="ubicacion-a"></span>
+            </div>
+            <div class="arena-vida-fila">
+              <div class="arena-vida" id="vida-barra-a" role="progressbar" aria-label="Vida de municipio A" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+                <div class="arena-vida-relleno" id="vida-relleno-a"></div>
+              </div>
+              <span class="arena-vida-texto" id="vida-texto-a">100 HP</span>
+            </div>
+          </div>
+          <span class="arena-estado" id="estado-a"></span>
+        </article>
 
-        <div class="municipio-card equipo-b" id="card-b">
-          <div class="municipio-header">
-            <h2 class="nombre" id="nombre-b">Municipio B</h2>
-            <span class="ubicacion" id="ubicacion-b">—</span>
+        <div class="arena-contenedor">
+          <canvas id="arena-canvas" aria-label="Arena circular con esferas, pinchos, obstáculos giratorios y curaciones">
+            Tu navegador no admite canvas.
+          </canvas>
+          <div class="arena-resultado" id="arena-result" role="status" aria-live="polite">
+            ARENA PREPARADA
           </div>
-          <div class="municipio-imagen" id="imagen-b">
-            <div class="placeholder-img">?</div>
+        </div>
+
+        <article class="arena-participante equipo-b" id="card-b">
+          <div class="arena-escudo-contenedor" id="imagen-b">
+            <img class="arena-escudo" alt="" />
+            <span class="arena-escudo-placeholder" aria-hidden="true">B</span>
           </div>
-          <div class="municipio-poder">
-            <span class="label">FUERZA</span>
-            <span class="valor" id="poder-b">0</span>
+          <div class="arena-datos-participante">
+            <div class="arena-identidad">
+              <h2 class="arena-nombre" id="nombre-b">Municipio B</h2>
+              <span class="arena-ubicacion" id="ubicacion-b"></span>
+            </div>
+            <div class="arena-vida-fila">
+              <div class="arena-vida" id="vida-barra-b" role="progressbar" aria-label="Vida de municipio B" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+                <div class="arena-vida-relleno" id="vida-relleno-b"></div>
+              </div>
+              <span class="arena-vida-texto" id="vida-texto-b">100 HP</span>
+            </div>
           </div>
-          <div class="estadisticas" id="estadisticas-b"></div>
-          <div class="estado" id="estado-b"></div>
+          <span class="arena-estado" id="estado-b"></span>
+        </article>
+
+        <div class="arena-leyenda" aria-label="Elementos de la arena">
+          <span><i class="leyenda-pinchos"></i>Pinchos</span>
+          <span><i class="leyenda-hojas"></i>Aspas giratorias</span>
+          <span><i class="leyenda-curacion"></i>Curación</span>
         </div>
       </main>
     </section>
@@ -153,7 +183,7 @@
         </div>
         <div class="config-grupo">
           <h3>Créditos de imágenes</h3>
-          <p class="config-nota">No aparecen sobre las fotos durante la batalla. Descarga las atribuciones si vas a publicar el vídeo.</p>
+          <p class="config-nota">No aparecen durante la batalla. Descarga las atribuciones si vas a publicar el vídeo.</p>
           <button class="btn-config" id="btn-descargar-creditos">Descargar atribuciones</button>
         </div>
         <div class="config-grupo">
@@ -163,7 +193,7 @@
         </div>
         <div class="config-grupo">
           <h3>Sonido</h3>
-          <p class="config-nota">Efectos para los botones, el sorteo y el resultado de cada batalla.</p>
+          <p class="config-nota">Efectos para botones, impactos, curaciones y resultados.</p>
           <button class="btn-config" id="btn-sonidos" type="button" aria-pressed="true">Desactivar efectos de sonido</button>
         </div>
         <div class="estado-config" id="estado-config"></div>
@@ -179,6 +209,8 @@
   <script src="js/league.js"></script>
   <script src="js/ui.js"></script>
   <script src="js/sonidos.js"></script>
+  <script src="js/simulation.js"></script>
+  <script src="js/battle-view.js"></script>
   <script src="js/app.js"></script>
   <script>
     if ("serviceWorker" in navigator) {

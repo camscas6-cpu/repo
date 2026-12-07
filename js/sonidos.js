@@ -75,6 +75,18 @@
           { frecuencia: 520, retraso: 0.08, duracion: 0.12 },
         ], "triangle", 0.08);
         break;
+      case "impacto":
+        reproducirTonos([
+          { frecuencia: 180, duracion: 0.08 },
+          { frecuencia: 260, retraso: 0.025, duracion: 0.1 },
+        ], "triangle", 0.07);
+        break;
+      case "curacion":
+        reproducirTonos([
+          { frecuencia: 620, duracion: 0.08 },
+          { frecuencia: 820, retraso: 0.07, duracion: 0.13 },
+        ], "sine", 0.06);
+        break;
       case "resultado":
         reproducirTonos([
           { frecuencia: 523, duracion: 0.2 },

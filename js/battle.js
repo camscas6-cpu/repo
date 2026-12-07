@@ -1,5 +1,5 @@
 // ============================================================
-// ESPAÑA EN GUERRA — Motor de batallas (nuevo sistema de poder)
+// ESPAÑA EN GUERRA — Selección de enfrentamientos
 // ============================================================
 
 /**
@@ -66,79 +66,7 @@ function separarPorTamano(municipios, umbralPoblacion = 50000) {
   return { pequenos, grandes };
 }
 
-/**
- * Prepara los datos de batalla para dos municipios:
- * calcula normalizaciones, genera suerte y bonificación,
- * y obtiene el poder final de cada uno.
- *
- * @param {object} munA - Municipio A (con population y surface)
- * @param {object} munB - Municipio B (con population y surface)
- * @param {object} rangos - { pobMin, pobMax, supMin, supMax }
- * @returns {object} Datos preparados para ambos municipios
- */
-function prepararDatosBatalla(munA, munB, rangos) {
-  // Validación defensiva: asegurar que rangos existe
-  const r = rangos || { pobMin: 1, pobMax: 1, supMin: 1, supMax: 1 };
-
-  // Validación defensiva: asegurar valores numéricos válidos
-  const popA = Number(munA.population) || 1;
-  const supA = Number(munA.surface) || 1;
-  const popB = Number(munB.population) || 1;
-  const supB = Number(munB.surface) || 1;
-
-  const pobANorm = window.normalizarLogaritmico(popA, r.pobMin, r.pobMax);
-  const supANorm = window.normalizarLogaritmico(supA, r.supMin, r.supMax);
-  const sueA = window.generarSuerte();
-  const bonA = window.generarBonificacion();
-  const poderA = window.calcularPoderFinal(pobANorm, supANorm, sueA, bonA);
-
-  const pobBNorm = window.normalizarLogaritmico(popB, r.pobMin, r.pobMax);
-  const supBNorm = window.normalizarLogaritmico(supB, r.supMin, r.supMax);
-  const sueB = window.generarSuerte();
-  const bonB = window.generarBonificacion();
-  const poderB = window.calcularPoderFinal(pobBNorm, supBNorm, sueB, bonB);
-
-  return {
-    municipioA: {
-      pobNorm: pobANorm,
-      supNorm: supANorm,
-      sue: sueA,
-      bon: bonA,
-      poder: poderA,
-    },
-    municipioB: {
-      pobNorm: pobBNorm,
-      supNorm: supBNorm,
-      sue: sueB,
-      bon: bonB,
-      poder: poderB,
-    },
-  };
-}
-
-/**
- * Resuelve una batalla según el poder final. Si ambos poderes son iguales, hay empate.
- *
- * @param {number} poderA - Poder final del municipio A
- * @param {number} poderB - Poder final del municipio B
- * @returns {object} Resultado de la batalla
- */
-function resolverBatalla(poderA, poderB) {
-  const diferencia = poderA - poderB;
-  const ganador = diferencia > 0 ? 'A' : diferencia < 0 ? 'B' : null;
-  const margen = Math.abs(diferencia);
-
-  return {
-    ganador,
-    margen: Math.round(margen * 10) / 10,
-    diferenciaPoder: diferencia,
-    sorpresa: false,
-  };
-}
-
 window.seleccionarAleatorios = seleccionarAleatorios;
 window.filtrarPorComunidad = filtrarPorComunidad;
 window.filtrarPorProvincia = filtrarPorProvincia;
 window.separarPorTamano = separarPorTamano;
-window.prepararDatosBatalla = prepararDatosBatalla;
-window.resolverBatalla = resolverBatalla;
