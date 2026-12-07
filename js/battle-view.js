@@ -198,7 +198,7 @@
     context.setLineDash([]);
 
     if (state) {
-      for (const spike of state.spikes) drawSpike(spike);
+      for (const spike of state.spikes) drawSpike(spike, state.time);
       for (const blade of state.blades) drawBlade(blade);
       for (const pickup of state.healing) drawHealing(pickup, state.time);
       for (const boost of state.speedBoosts) drawSpeedBoost(boost, state.time);
@@ -232,24 +232,53 @@
     context.restore();
   }
 
-  function drawSpike(spike) {
-    const angle = Math.atan2(spike.y, spike.x);
+  function drawSpike(spike, time) {
+    const spikeCount = 12;
+    const pulse = 1 + Math.sin(time * 3 + spike.x * 0.01) * 0.04;
     context.save();
     context.translate(spike.x, spike.y);
-    context.rotate(angle);
-    context.shadowColor = "rgba(255, 77, 109, 0.72)";
-    context.shadowBlur = 12;
-    context.fillStyle = "#ff536d";
+    context.rotate(time * 0.45);
+    context.scale(pulse, pulse);
+    context.lineCap = "round";
+    context.strokeStyle = "#ff536d";
+    context.lineWidth = 2.5;
+    context.shadowColor = "rgba(255, 77, 109, 0.75)";
+    context.shadowBlur = 8;
+    for (let index = 0; index < spikeCount; index += 1) {
+      const angle = index * Math.PI * 2 / spikeCount;
+      const innerRadius = spike.radius * 0.58;
+      const outerRadius = spike.radius * 1.28;
+      context.beginPath();
+      context.moveTo(Math.cos(angle) * innerRadius, Math.sin(angle) * innerRadius);
+      context.lineTo(Math.cos(angle) * outerRadius, Math.sin(angle) * outerRadius);
+      context.stroke();
+      context.beginPath();
+      context.arc(Math.cos(angle) * outerRadius, Math.sin(angle) * outerRadius, 2.2, 0, Math.PI * 2);
+      context.fillStyle = "#ff8391";
+      context.fill();
+    }
+
+    context.shadowBlur = 10;
+    const coreGradient = context.createRadialGradient(-3, -4, 1, 0, 0, spike.radius * 0.85);
+    coreGradient.addColorStop(0, "#ff9aa5");
+    coreGradient.addColorStop(0.65, "#f34b62");
+    coreGradient.addColorStop(1, "#a91637");
+    context.fillStyle = coreGradient;
     context.beginPath();
-    context.moveTo(-11, 12);
-    context.lineTo(0, -17);
-    context.lineTo(11, 12);
-    context.closePath();
+    context.arc(0, 0, spike.radius * 0.82, 0, Math.PI * 2);
     context.fill();
     context.shadowBlur = 0;
-    context.strokeStyle = "#ffd1d7";
-    context.lineWidth = 2;
+    context.strokeStyle = "rgba(255, 220, 224, 0.9)";
+    context.lineWidth = 1.5;
+    context.beginPath();
+    context.arc(0, 0, spike.radius * 0.82, 0, Math.PI * 2);
     context.stroke();
+    context.fillStyle = "rgba(255, 220, 224, 0.65)";
+    for (const [x, y] of [[-3, -2], [3, 2], [1, -5]]) {
+      context.beginPath();
+      context.arc(x, y, 1.3, 0, Math.PI * 2);
+      context.fill();
+    }
     context.restore();
   }
 
