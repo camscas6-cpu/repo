@@ -233,7 +233,7 @@
   }
 
   function drawSpike(spike) {
-    const spikeCount = 20;
+    const spikeCount = 14;
     const phase = Math.atan2(spike.y, spike.x);
     context.save();
     context.translate(spike.x, spike.y);
@@ -319,11 +319,11 @@
   function drawSpeedBoost(boost, time) {
     context.save();
     context.translate(boost.x, boost.y);
-    const pulse = 0.75 * (boost.active ? 1 + Math.sin(time * 5) * 0.08 : 1);
-    context.scale(pulse, pulse);
+    const visualScale = 15 / boost.radius;
+    context.scale(visualScale, visualScale);
     context.globalAlpha = boost.active ? 1 : 0.28;
     context.shadowColor = "rgba(241, 191, 0, 0.9)";
-    context.shadowBlur = boost.active ? 17 : 0;
+    context.shadowBlur = boost.active ? 15 + Math.sin(time * 5) * 2 : 0;
     context.fillStyle = "#f1bf00";
     context.beginPath();
     context.arc(0, 0, boost.radius, 0, Math.PI * 2);
@@ -349,9 +349,15 @@
       );
       context.globalAlpha = 0.85;
       context.strokeStyle = "rgba(241, 191, 0, 0.9)";
-      context.lineWidth = 2;
+      context.lineWidth = 2 / visualScale;
       context.beginPath();
-      context.arc(0, 0, boost.radius + 5, -Math.PI / 2, -Math.PI / 2 + progress * Math.PI * 2);
+      context.arc(
+        0,
+        0,
+        boost.radius + 4 / visualScale,
+        -Math.PI / 2,
+        -Math.PI / 2 + progress * Math.PI * 2
+      );
       context.stroke();
     }
     context.restore();

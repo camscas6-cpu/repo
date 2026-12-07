@@ -62,7 +62,7 @@
       alive: true,
       hitFlash: 0,
       slowSeconds: 0,
-      cooldowns: {},
+      contacts: new Set(),
     };
   }
 
@@ -138,7 +138,6 @@
       winner: null,
       result: null,
       pairSeparated: true,
-      pairCooldown: 0,
       startSide,
       spawnAxisX: axisX,
       spawnAxisY: axisY,
@@ -264,11 +263,10 @@
         accelerateOnRebound(a);
         accelerateOnRebound(b);
 
-        if (state.pairSeparated && state.pairCooldown <= 0 && -relativeSpeed > 35) {
+        if (state.pairSeparated) {
           takeDamage(a, CONFIG.ballDamage, "collision");
           takeDamage(b, CONFIG.ballDamage, "collision");
           state.pairSeparated = false;
-          state.pairCooldown = 3.5;
         }
       }
     }
@@ -279,7 +277,10 @@
       const dy = body.y - spike.y;
       const minimumDistance = body.radius + spike.radius;
       const distance = Math.hypot(dx, dy);
-      if (distance >= minimumDistance) return;
+      if (distance >= minimumDistance) {
+        body.contacts.delete(spike.id);
+        return;
+      }
 
       const spikeDistance = Math.hypot(spike.x, spike.y);
       const normalX = distance > 0.001 ? dx / distance : spike.x / spikeDistance;
@@ -291,11 +292,10 @@
         body.vx -= 1.82 * inwardSpeed * normalX;
         body.vy -= 1.82 * inwardSpeed * normalY;
         accelerateOnRebound(body);
-      }
-
-      if ((body.cooldowns[spike.id] || 0) <= 0) {
-        takeDamage(body, CONFIG.spikeDamage, "spike", spike.x, spike.y);
-        body.cooldowns[spike.id] = 7.5;
+        if (!body.contacts.has(spike.id)) {
+          takeDamage(body, CONFIG.spikeDamage, "spike", spike.x, spike.y);
+          body.contacts.add(spike.id);
+        }
       }
     }
 
@@ -313,7 +313,10 @@
       const dy = body.y - closestY;
       const minimumDistance = body.radius + blade.radius;
       const distance = Math.hypot(dx, dy);
-      if (distance >= minimumDistance) return;
+      if (distance >= minimumDistance) {
+        body.contacts.delete(blade.id);
+        return;
+      }
 
       let normalX;
       let normalY;
@@ -337,11 +340,10 @@
         body.vx -= 1.9 * inwardSpeed * normalX;
         body.vy -= 1.9 * inwardSpeed * normalY;
         accelerateOnRebound(body);
-      }
-
-      if ((body.cooldowns[blade.id] || 0) <= 0) {
-        takeDamage(body, CONFIG.bladeDamage, "blade", closestX, closestY);
-        body.cooldowns[blade.id] = 7.5;
+        if (!body.contacts.has(blade.id)) {
+          takeDamage(body, CONFIG.bladeDamage, "blade", closestX, closestY);
+          body.contacts.add(blade.id);
+        }
       }
     }
 
@@ -437,15 +439,11 @@
       for (const body of bodies) {
         if (!body.alive) continue;
         body.hitFlash = Math.max(0, body.hitFlash - STEP);
-        for (const id of Object.keys(body.cooldowns)) {
-          body.cooldowns[id] = Math.max(0, body.cooldowns[id] - STEP);
-        }
         body.x += body.vx * STEP;
         body.y += body.vy * STEP;
         keepInsideArena(body);
       }
 
-      state.pairCooldown = Math.max(0, state.pairCooldown - STEP);
       resolveBallCollision();
       for (const body of bodies) {
         if (!body.alive) continue;

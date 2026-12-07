@@ -22,7 +22,7 @@ test("all participants start with identical physical attributes", () => {
   assert.ok(Math.abs(Math.hypot(a.vx, a.vy) - 375) < 1e-9);
 });
 
-test("all rebound types accelerate by ten percent up to the speed cap", () => {
+test("non-boundary impacts damage once per contact and all rebounds accelerate", () => {
   function isolatedSimulation() {
     const simulation = BattleSimulation.create(1234);
     const { state } = simulation;
@@ -42,6 +42,8 @@ test("all rebound types accelerate by ten percent up to the speed cap", () => {
   wallBody.vy = 0;
   wall.step();
   assert.ok(Math.abs(Math.hypot(wallBody.vx, wallBody.vy) - 379.5) < 1e-9);
+  assert.equal(wallBody.hp, 100);
+  assert.equal(wall.state.events.length, 0);
 
   const cappedWall = isolatedSimulation();
   cappedWall.state.spikes.length = 0;
@@ -70,6 +72,20 @@ test("all rebound types accelerate by ten percent up to the speed cap", () => {
   spikeBody.vy = spikeNormalY * BattleSimulation.CONFIG.initialSpeed;
   spike.step();
   assert.ok(Math.abs(Math.hypot(spikeBody.vx, spikeBody.vy) - 338.25) < 1e-9);
+  assert.equal(spikeBody.hp, 90);
+  assert.equal(spike.state.events.filter(event => event.type === "spike").length, 1);
+  spikeBody.x = 0;
+  spikeBody.y = 0;
+  spikeBody.vx = 0;
+  spikeBody.vy = 0;
+  spike.step();
+  spikeBody.x = spikeObstacle.x - spikeNormalX * (spikeBody.radius + spikeObstacle.radius + 1);
+  spikeBody.y = spikeObstacle.y - spikeNormalY * (spikeBody.radius + spikeObstacle.radius + 1);
+  spikeBody.vx = spikeNormalX * BattleSimulation.CONFIG.initialSpeed;
+  spikeBody.vy = spikeNormalY * BattleSimulation.CONFIG.initialSpeed;
+  spike.step();
+  assert.equal(spikeBody.hp, 80);
+  assert.ok(spike.state.time < 7.5);
 
   const blade = isolatedSimulation();
   const bladeBody = blade.state.bodies[0];
@@ -85,6 +101,20 @@ test("all rebound types accelerate by ten percent up to the speed cap", () => {
   bladeBody.vy = -bladeNormalY * BattleSimulation.CONFIG.initialSpeed;
   blade.step();
   assert.ok(Math.hypot(bladeBody.vx, bladeBody.vy) > 365);
+  assert.equal(bladeBody.hp, 90);
+  assert.equal(blade.state.events.filter(event => event.type === "blade").length, 1);
+  bladeBody.x = 0;
+  bladeBody.y = 0;
+  bladeBody.vx = 0;
+  bladeBody.vy = 0;
+  blade.step();
+  bladeBody.x = bladeObstacle.x + bladeNormalX * (bladeBody.radius + bladeObstacle.radius + 1);
+  bladeBody.y = bladeObstacle.y + bladeNormalY * (bladeBody.radius + bladeObstacle.radius + 1);
+  bladeBody.vx = -bladeNormalX * BattleSimulation.CONFIG.initialSpeed;
+  bladeBody.vy = -bladeNormalY * BattleSimulation.CONFIG.initialSpeed;
+  blade.step();
+  assert.equal(bladeBody.hp, 80);
+  assert.ok(blade.state.time < 7.5);
 
   const collision = isolatedSimulation();
   const [a, b] = collision.state.bodies;
@@ -101,6 +131,20 @@ test("all rebound types accelerate by ten percent up to the speed cap", () => {
   collision.step();
   assert.ok(Math.abs(Math.hypot(a.vx, a.vy) - 363) < 1e-9);
   assert.ok(Math.abs(Math.hypot(b.vx, b.vy) - 363) < 1e-9);
+  assert.deepEqual([a.hp, b.hp], [95, 95]);
+  a.x = -70;
+  b.x = 70;
+  a.vx = 0;
+  b.vx = 0;
+  collision.step();
+  assert.equal(collision.state.pairSeparated, true);
+  a.x = -62;
+  b.x = 62;
+  a.vx = BattleSimulation.CONFIG.initialSpeed;
+  b.vx = -BattleSimulation.CONFIG.initialSpeed;
+  collision.step();
+  assert.deepEqual([a.hp, b.hp], [90, 90]);
+  assert.ok(collision.state.time < 3.5);
 });
 
 test("healing and speed pickups share a five-second cooldown", () => {
@@ -143,7 +187,7 @@ test("a seed reproduces the same simulation result", () => {
   assert.deepEqual(first, second);
 });
 
-test("1000 seeded battles finish within the target and have no systematic side winner", () => {
+test("1000 seeded battles finish promptly and have no systematic side winner", () => {
   const wins = { A: 0, B: 0 };
   const eventTotals = {};
   let totalDuration = 0;
@@ -154,7 +198,7 @@ test("1000 seeded battles finish within the target and have no systematic side w
     const result = simulation.runToEnd();
     const [a, b] = simulation.state.bodies;
 
-    assert.ok(result.duration > 0 && result.duration <= 45);
+    assert.ok(result.duration > 0 && result.duration <= 30);
     assert.equal(result.winner === "A" ? a.hp : b.hp, result.remainingHp);
     assert.equal(result.winner === "A" ? b.hp : a.hp, 0);
     assert.ok(a.hp >= 0 && a.hp <= 100);
@@ -165,16 +209,14 @@ test("1000 seeded battles finish within the target and have no systematic side w
     for (const event of simulation.state.events) {
       eventTotals[event.type] = (eventTotals[event.type] || 0) + 1;
     }
-    const impacts = simulation.state.events.filter(
-      event => event.type === "collision" && event.side === "A"
-    );
-    for (let index = 1; index < impacts.length; index += 1) {
-      assert.ok(impacts[index].time - impacts[index - 1].time >= 3.5 - BattleSimulation.STEP);
+    for (const event of simulation.state.events) {
+      if (event.type === "collision") assert.equal(event.amount, 5);
+      if (event.type === "spike" || event.type === "blade") assert.equal(event.amount, 10);
     }
   }
 
   assert.ok(Math.abs(wins.A - wins.B) <= 100, `A/B wins: ${wins.A}/${wins.B}`);
-  assert.ok(totalDuration / 1000 >= 30 && totalDuration / 1000 <= 45);
+  assert.ok(totalDuration / 1000 >= 10 && totalDuration / 1000 <= 20);
   assert.ok(overtimeBattles <= 500);
   assert.ok(eventTotals.collision > 1000);
   assert.ok(eventTotals.spike > 1000);
