@@ -233,17 +233,17 @@
   }
 
   function drawSpike(spike) {
-    const spikeCount = 32;
+    const spikeCount = 20;
     const phase = Math.atan2(spike.y, spike.x);
     context.save();
     context.translate(spike.x, spike.y);
     context.rotate(phase);
     context.lineJoin = "miter";
-    context.shadowColor = "rgba(255, 77, 109, 0.35)";
-    context.shadowBlur = 7;
-    context.fillStyle = "#050609";
-    context.strokeStyle = "rgba(255, 83, 109, 0.45)";
-    context.lineWidth = 1;
+    context.shadowColor = "rgba(255, 77, 109, 0.75)";
+    context.shadowBlur = 10;
+    context.fillStyle = "#e92747";
+    context.strokeStyle = "#ff8795";
+    context.lineWidth = 1.5;
     context.beginPath();
     for (let index = 0; index < spikeCount * 2; index += 1) {
       const tooth = Math.floor(index / 2);
