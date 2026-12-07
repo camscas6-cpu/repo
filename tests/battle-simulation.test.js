@@ -103,6 +103,39 @@ test("all rebound types accelerate by ten percent up to the speed cap", () => {
   assert.ok(Math.abs(Math.hypot(b.vx, b.vy) - 363) < 1e-9);
 });
 
+test("healing and speed pickups share a five-second cooldown", () => {
+  const healing = BattleSimulation.create(1234);
+  const healingBody = healing.state.bodies[0];
+  const healingPickup = healing.state.healing[0];
+  healing.state.bodies[1].alive = false;
+  healing.state.spikes.length = 0;
+  healing.state.blades.length = 0;
+  healing.state.speedBoosts.length = 0;
+  healingBody.x = healingPickup.x;
+  healingBody.y = healingPickup.y;
+  healingBody.vx = 0;
+  healingBody.vy = 0;
+  healingBody.hp = 90;
+  healing.step();
+  assert.equal(healingPickup.active, false);
+  assert.equal(healingPickup.respawnAt, healing.state.time + BattleSimulation.CONFIG.pickupCooldown);
+
+  const acceleration = BattleSimulation.create(5678);
+  const accelerationBody = acceleration.state.bodies[0];
+  const speedPickup = acceleration.state.speedBoosts[0];
+  acceleration.state.bodies[1].alive = false;
+  acceleration.state.spikes.length = 0;
+  acceleration.state.blades.length = 0;
+  acceleration.state.healing.length = 0;
+  accelerationBody.x = speedPickup.x;
+  accelerationBody.y = speedPickup.y;
+  accelerationBody.vx = BattleSimulation.CONFIG.initialSpeed;
+  accelerationBody.vy = 0;
+  acceleration.step();
+  assert.equal(speedPickup.active, false);
+  assert.equal(speedPickup.respawnAt, acceleration.state.time + BattleSimulation.CONFIG.pickupCooldown);
+});
+
 test("a seed reproduces the same simulation result", () => {
   const first = BattleSimulation.create(987654321).runToEnd();
   const second = BattleSimulation.create(987654321).runToEnd();

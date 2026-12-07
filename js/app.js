@@ -341,7 +341,7 @@
       tipo: tipo,
       fecha: new Date().toISOString(),
       semilla,
-      sistema: "fisico-v3",
+      sistema: "fisico-v4",
       municipioA: registroMunicipioBatalla(munA),
       municipioB: registroMunicipioBatalla(munB),
     };
@@ -472,7 +472,7 @@
       if (!estado.pantallaBatallaLimpiada) {
         UI.renderCabeceraBatalla(estado.episodio, estado.batallaEnEpisodio, BATALLAS_POR_EPISODIO);
       }
-      if (batalla.sistema === "fisico-v3" && Number.isInteger(batalla.semilla)) {
+      if (batalla.sistema === "fisico-v4" && Number.isInteger(batalla.semilla)) {
         const estadoSimulacion = window.BattleSimulation.create(batalla.semilla);
         const resultado = estadoSimulacion.runToEnd();
         if (resultado.winner !== batalla.ganador) {

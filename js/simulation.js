@@ -20,6 +20,7 @@
     minimumSpeed: 200,
     maximumSpeed: 450,
     maximumSeconds: 45,
+    pickupCooldown: 5,
     ballDamage: 5,
     spikeDamage: 10,
     bladeDamage: 10,
@@ -360,7 +361,7 @@
         if (!heal(body, CONFIG.healAmount, pickup.x, pickup.y)) continue;
         pickup.active = false;
         pickup.uses += 1;
-        pickup.respawnAt = state.time + 8;
+        pickup.respawnAt = state.time + CONFIG.pickupCooldown;
         break;
       }
     }
@@ -386,7 +387,7 @@
         body.hitFlash = 0.18;
         boost.active = false;
         boost.uses += 1;
-        boost.respawnAt = state.time + 6;
+        boost.respawnAt = state.time + CONFIG.pickupCooldown;
         emit("boost", body, acceleratedSpeed - speed, boost.x, boost.y);
         break;
       }

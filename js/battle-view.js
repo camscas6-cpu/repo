@@ -302,7 +302,11 @@
     context.fillRect(-2.5, -9, 5, 18);
     context.fillRect(-9, -2.5, 18, 5);
     if (!pickup.active && pickup.uses < 3) {
-      const progress = Math.max(0, Math.min(1, 1 - (pickup.respawnAt - time) / 8));
+      const progress = Math.max(
+        0,
+        Math.min(1, 1 - (pickup.respawnAt - time) / BattleSimulation.CONFIG.pickupCooldown)
+      );
+      context.globalAlpha = 0.85;
       context.strokeStyle = "rgba(57, 230, 107, 0.75)";
       context.lineWidth = 2;
       context.beginPath();
@@ -315,7 +319,7 @@
   function drawSpeedBoost(boost, time) {
     context.save();
     context.translate(boost.x, boost.y);
-    const pulse = boost.active ? 1 + Math.sin(time * 5) * 0.08 : 1;
+    const pulse = 0.75 * (boost.active ? 1 + Math.sin(time * 5) * 0.08 : 1);
     context.scale(pulse, pulse);
     context.globalAlpha = boost.active ? 1 : 0.28;
     context.shadowColor = "rgba(241, 191, 0, 0.9)";
@@ -338,6 +342,18 @@
     context.lineTo(2, -4);
     context.closePath();
     context.fill();
+    if (!boost.active && boost.uses < 3) {
+      const progress = Math.max(
+        0,
+        Math.min(1, 1 - (boost.respawnAt - time) / BattleSimulation.CONFIG.pickupCooldown)
+      );
+      context.globalAlpha = 0.85;
+      context.strokeStyle = "rgba(241, 191, 0, 0.9)";
+      context.lineWidth = 2;
+      context.beginPath();
+      context.arc(0, 0, boost.radius + 5, -Math.PI / 2, -Math.PI / 2 + progress * Math.PI * 2);
+      context.stroke();
+    }
     context.restore();
   }
 
