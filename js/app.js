@@ -13,6 +13,7 @@
   let rangos = null; // rangos para normalización logarítmica
   let batallaActual = null; // batalla en pantalla (con datos de poder generados)
   let activeBattleController = null;
+  let activeRouletteController = null;
   let activeBattleToken = 0;
 
   // ----------------------------------------------------------
@@ -209,10 +210,16 @@
   }
 
   function cancelarBatallaEnCurso() {
-    if (!activeBattleController) return;
+    if (!activeBattleController && !activeRouletteController) return;
     activeBattleToken += 1;
-    activeBattleController.cancel();
-    activeBattleController = null;
+    if (activeRouletteController) {
+      activeRouletteController.cancel();
+      activeRouletteController = null;
+    }
+    if (activeBattleController) {
+      activeBattleController.cancel();
+      activeBattleController = null;
+    }
     actualizarControlBatalla(false);
   }
 
@@ -334,15 +341,85 @@
       tipo: tipo,
       fecha: new Date().toISOString(),
       semilla,
-      sistema: "fisico-v1",
+      sistema: "fisico-v2",
       municipioA: registroMunicipioBatalla(munA),
       municipioB: registroMunicipioBatalla(munB),
     };
 
     estado.pantallaBatallaLimpiada = false;
     batallaActual = batalla;
-    renderPantallaBatalla(batalla);
+    try {
+      iniciarRuletaMunicipios(batalla);
+    } catch (error) {
+      console.error("[Sorteo] No se pudo iniciar la ruleta de municipios:", error);
+      window.BattleView.clear();
+      anunciarEstadoBatalla("No se pudo completar el sorteo. Puedes intentarlo de nuevo.");
+      return false;
+    }
     return true;
+  }
+
+  function iniciarRuletaMunicipios(batalla) {
+    const participantes = [
+      municipioParaBatallaUI(batalla.municipioA),
+      municipioParaBatallaUI(batalla.municipioB),
+    ];
+    const nombresFinales = participantes.map(participante => ({ name: participante.name }));
+    const duracionRuleta = 2800;
+    window.BattleView.prepareRoulette();
+
+    const fijarMunicipios = () => {
+      window.BattleView.updateRouletteNames(nombresFinales);
+      window.Sonidos.fijarRuleta("municipios");
+      window.BattleView.fixRoulette(participantes);
+      renderPantallaBatalla(batalla, true);
+    };
+
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      fijarMunicipios();
+      return;
+    }
+
+    const controlador = {
+      timeout: null,
+      cancel() {
+        if (this.timeout !== null) clearTimeout(this.timeout);
+      },
+    };
+    const inicio = performance.now();
+    activeRouletteController = controlador;
+
+    const girar = () => {
+      if (activeRouletteController !== controlador) return;
+      try {
+        const progreso = Math.min((performance.now() - inicio) / duracionRuleta, 1);
+        if (progreso >= 1) {
+          activeRouletteController = null;
+          fijarMunicipios();
+          return;
+        }
+
+        const primerMunicipio = municipiosBase[Math.floor(Math.random() * municipiosBase.length)];
+        const candidatosSegundo = municipiosBase.filter(municipio => municipio.id !== primerMunicipio.id);
+        const segundoMunicipio = candidatosSegundo[Math.floor(Math.random() * candidatosSegundo.length)];
+        const intervalo = 50 + progreso * progreso * 320;
+        window.BattleView.updateRouletteNames([
+          { name: primerMunicipio.name },
+          { name: segundoMunicipio.name },
+        ]);
+        window.Sonidos.pasoRuleta("municipios", intervalo);
+        controlador.timeout = setTimeout(girar, intervalo);
+      } catch (error) {
+        activeRouletteController = null;
+        controlador.cancel();
+        console.error("[Sorteo] Falló la ruleta de municipios:", error);
+        window.BattleView.clear();
+        anunciarEstadoBatalla("No se pudo completar el sorteo. Puedes intentarlo de nuevo.");
+        actualizarControlBatalla(false);
+      }
+    };
+
+    girar();
   }
 
   function generarSemillaBatalla() {
@@ -395,7 +472,7 @@
       if (!estado.pantallaBatallaLimpiada) {
         UI.renderCabeceraBatalla(estado.episodio, estado.batallaEnEpisodio, BATALLAS_POR_EPISODIO);
       }
-      if (batalla.sistema === "fisico-v1" && Number.isInteger(batalla.semilla)) {
+      if (batalla.sistema === "fisico-v2" && Number.isInteger(batalla.semilla)) {
         const estadoSimulacion = window.BattleSimulation.create(batalla.semilla);
         const resultado = estadoSimulacion.runToEnd();
         if (resultado.winner !== batalla.ganador) {
@@ -423,6 +500,7 @@
     activeBattleController = window.BattleView.run(simulacion, participantesDatos, {
       onEvent(event) {
         if (event.type === "heal") window.Sonidos.reproducir("curacion");
+        else if (event.type === "boost") window.Sonidos.reproducir("aceleracion");
         else if (
           event.type === "spike" ||
           event.type === "blade" ||

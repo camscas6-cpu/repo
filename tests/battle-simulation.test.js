@@ -14,7 +14,9 @@ test("all participants start with identical physical attributes", () => {
   assert.equal(state.spikes.length, 2);
   assert.equal(state.blades.length, 1);
   assert.equal(state.healing.length, 1);
-  assert.ok(Math.hypot(a.vx, a.vy) > 200);
+  assert.equal(state.speedBoosts.length, 1);
+  assert.equal(a.radius, 58.5);
+  assert.ok(Math.hypot(a.vx, a.vy) > 300);
 });
 
 test("a seed reproduces the same simulation result", () => {
@@ -50,7 +52,7 @@ test("1000 seeded battles finish within the target and have no systematic side w
       event => event.type === "collision" && event.side === "A"
     );
     for (let index = 1; index < impacts.length; index += 1) {
-      assert.ok(impacts[index].time - impacts[index - 1].time >= 0.32 - BattleSimulation.STEP);
+      assert.ok(impacts[index].time - impacts[index - 1].time >= 1.5 - BattleSimulation.STEP);
     }
   }
 
@@ -61,6 +63,7 @@ test("1000 seeded battles finish within the target and have no systematic side w
   assert.ok(eventTotals.spike > 1000);
   assert.ok(eventTotals.blade > 1000);
   assert.ok(eventTotals.heal > 0);
+  assert.ok(eventTotals.boost > 0);
 });
 
 test("mirroring the starting positions does not favor one participant", () => {

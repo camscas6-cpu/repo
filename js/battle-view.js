@@ -133,6 +133,8 @@
         return `${name} golpea una hoja giratoria · −${event.amount} HP`;
       case "heal":
         return `${name} recupera +${event.amount} HP`;
+      case "boost":
+        return `¡${name} acelera!`;
       case "overtime":
         return "¡Tiempo agotado! Se activa el último asalto.";
       case "last-stand":
@@ -159,12 +161,29 @@
     context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
   }
 
+  function positionHealthBars(state, scale) {
+    for (let index = 0; index < 2; index += 1) {
+      const bar = getElement(`vida-barra-${index === 0 ? "a" : "b"}`);
+      const body = state && state.bodies[index];
+      if (!body) {
+        bar.style.display = "none";
+        continue;
+      }
+
+      bar.style.display = "block";
+      bar.style.width = `${body.radius * 1.65 * scale}px`;
+      bar.style.left = `${canvasWidth / 2 + body.x * scale}px`;
+      bar.style.top = `${canvasHeight / 2 + (body.y - body.radius - 19) * scale}px`;
+    }
+  }
+
   function drawArena(state, participants, renderDelta = 0) {
     prepareCanvas();
     context.clearRect(0, 0, canvasWidth, canvasHeight);
 
     const radius = state ? state.arenaRadius : BattleSimulation.CONFIG.arenaRadius;
     const scale = Math.min(canvasWidth, canvasHeight) / (radius * 2 + 38);
+    positionHealthBars(state, scale);
     context.save();
     context.translate(canvasWidth / 2, canvasHeight / 2);
     context.scale(scale, scale);
@@ -199,6 +218,7 @@
       for (const spike of state.spikes) drawSpike(spike);
       for (const blade of state.blades) drawBlade(blade);
       for (const pickup of state.healing) drawHealing(pickup, state.time);
+      for (const boost of state.speedBoosts) drawSpeedBoost(boost, state.time);
 
       for (const event of state.events) {
         if (event.id <= lastEventId) continue;
@@ -296,6 +316,35 @@
       context.arc(0, 0, pickup.radius + 4, -Math.PI / 2, -Math.PI / 2 + progress * Math.PI * 2);
       context.stroke();
     }
+    context.restore();
+  }
+
+  function drawSpeedBoost(boost, time) {
+    context.save();
+    context.translate(boost.x, boost.y);
+    const pulse = boost.active ? 1 + Math.sin(time * 5) * 0.08 : 1;
+    context.scale(pulse, pulse);
+    context.globalAlpha = boost.active ? 1 : 0.28;
+    context.shadowColor = "rgba(241, 191, 0, 0.9)";
+    context.shadowBlur = boost.active ? 17 : 0;
+    context.fillStyle = "#f1bf00";
+    context.beginPath();
+    context.arc(0, 0, boost.radius, 0, Math.PI * 2);
+    context.fill();
+    context.shadowBlur = 0;
+    context.strokeStyle = "#fff3b0";
+    context.lineWidth = 2;
+    context.stroke();
+    context.fillStyle = "#302600";
+    context.beginPath();
+    context.moveTo(3, -13);
+    context.lineTo(-8, 2);
+    context.lineTo(-1, 2);
+    context.lineTo(-4, 13);
+    context.lineTo(9, -4);
+    context.lineTo(2, -4);
+    context.closePath();
+    context.fill();
     context.restore();
   }
 
@@ -417,12 +466,32 @@
     for (let index = 0; index < 2; index += 1) updateParticipant(participants[index], index === 0 ? "A" : "B", null);
   }
 
+  function prepareRoulette() {
+    clear();
+    getElement("arena-enfrentamiento").classList.add("sorteando");
+    getElement("arena-result").classList.remove("visible");
+    setEventText("Sorteando municipios...");
+  }
+
+  function updateRouletteNames(names) {
+    for (let index = 0; index < 2; index += 1) {
+      getElement(`nombre-${index === 0 ? "a" : "b"}`).textContent = names[index].name;
+      getElement(`ubicacion-${index === 0 ? "a" : "b"}`).textContent = "";
+    }
+  }
+
+  function fixRoulette(participants) {
+    setParticipantImages(participants);
+    getElement("arena-enfrentamiento").classList.remove("sorteando");
+  }
+
   function clear() {
     lastEventId = 0;
     lastEventText = "";
     resultAnimationStart = null;
     effects.length = 0;
     getElement("arena-result").classList.remove("visible");
+    getElement("arena-enfrentamiento").classList.remove("sorteando");
     const participants = [
       { name: "Municipio A", image: "" },
       { name: "Municipio B", image: "" },
@@ -454,6 +523,7 @@
     lastEventText = "";
     resultAnimationStart = null;
     effects.length = 0;
+    getElement("arena-enfrentamiento").classList.remove("sorteando");
     setParticipantImages(participants);
     for (const side of ["a", "b"]) {
       const health = getElement(`vida-texto-${side}`);
@@ -493,7 +563,7 @@
     drawArena(null, null);
     const result = getElement("arena-result");
     if (result) {
-      result.textContent = "REGISTRO ANTERIOR AL MODO SUPERVIVENCIA";
+      result.textContent = "RESULTADO DE UNA VERSIÓN ANTERIOR";
       result.classList.add("visible");
     }
   }
@@ -513,6 +583,7 @@
     let rejectRun;
 
     getElement("arena-result").classList.remove("visible");
+    getElement("arena-enfrentamiento").classList.remove("sorteando");
     setEventText("¡Comienza la batalla!");
 
     const promise = new Promise((resolve, reject) => {
@@ -580,9 +651,12 @@
 
   window.BattleView = {
     clear,
+    fixRoulette,
+    prepareRoulette,
     render,
     renderResult,
     run,
     showLegacyBattle,
+    updateRouletteNames,
   };
 })();

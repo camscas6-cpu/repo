@@ -45,20 +45,15 @@
     <!-- Pantalla: Batalla -->
     <section id="sec-batalla" class="section active pantalla-batalla">
       <main class="batalla-central">
-        <div class="arena-enfrentamiento">
+        <div class="arena-enfrentamiento" id="arena-enfrentamiento">
           <article class="arena-participante equipo-a" id="card-a">
-            <div class="arena-vida-fila">
-              <span class="arena-vida-texto" id="vida-texto-a">100 HP</span>
-              <div class="arena-vida" id="vida-barra-a" role="progressbar" aria-label="Vida de municipio A" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
-                <div class="arena-vida-relleno" id="vida-relleno-a"></div>
-              </div>
-            </div>
             <div class="arena-escudo-contenedor" id="imagen-a">
               <img class="arena-escudo" alt="" />
               <span class="arena-escudo-placeholder" aria-hidden="true">A</span>
             </div>
             <h2 class="arena-nombre" id="nombre-a">Municipio A</h2>
             <span class="arena-ubicacion" id="ubicacion-a"></span>
+            <span class="arena-vida-texto" id="vida-texto-a">100 HP</span>
             <span class="arena-estado" id="estado-a"></span>
           </article>
 
@@ -68,18 +63,13 @@
           </div>
 
           <article class="arena-participante equipo-b" id="card-b">
-            <div class="arena-vida-fila">
-              <span class="arena-vida-texto" id="vida-texto-b">100 HP</span>
-              <div class="arena-vida" id="vida-barra-b" role="progressbar" aria-label="Vida de municipio B" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
-                <div class="arena-vida-relleno" id="vida-relleno-b"></div>
-              </div>
-            </div>
             <div class="arena-escudo-contenedor" id="imagen-b">
               <img class="arena-escudo" alt="" />
               <span class="arena-escudo-placeholder" aria-hidden="true">B</span>
             </div>
             <h2 class="arena-nombre" id="nombre-b">Municipio B</h2>
             <span class="arena-ubicacion" id="ubicacion-b"></span>
+            <span class="arena-vida-texto" id="vida-texto-b">100 HP</span>
             <span class="arena-estado" id="estado-b"></span>
           </article>
         </div>
@@ -88,6 +78,12 @@
           <canvas id="arena-canvas" aria-label="Arena circular con escudos, dos pinchos, un aspa giratoria y una curación">
             Tu navegador no admite canvas.
           </canvas>
+          <div class="arena-vida" id="vida-barra-a" role="progressbar" aria-label="Vida de municipio A" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+            <div class="arena-vida-relleno" id="vida-relleno-a"></div>
+          </div>
+          <div class="arena-vida" id="vida-barra-b" role="progressbar" aria-label="Vida de municipio B" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+            <div class="arena-vida-relleno" id="vida-relleno-b"></div>
+          </div>
           <div class="arena-resultado" id="arena-result" role="status" aria-live="polite">
             ARENA PREPARADA
           </div>
@@ -101,6 +97,7 @@
           <span><i class="leyenda-pinchos"></i>2 pinchos</span>
           <span><i class="leyenda-hojas"></i>1 aspa</span>
           <span><i class="leyenda-curacion"></i>Curación</span>
+          <span><i class="leyenda-aceleracion"></i>Aceleración</span>
         </div>
       </main>
     </section>

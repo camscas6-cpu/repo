@@ -274,8 +274,8 @@ body {
 .arena-escudo-contenedor {
   display: grid;
   place-items: center;
-  width: 63px;
-  height: 63px;
+  width: 94.5px;
+  height: 94.5px;
   overflow: hidden;
   background: radial-gradient(circle, #273246, #111827);
   border: 2px solid rgba(241, 191, 0, 0.78);
@@ -327,20 +327,17 @@ body {
 .arena-estado.ganador { color: var(--ganador); }
 .arena-estado.eliminado { color: var(--perdedor); }
 
-.arena-vida-fila {
-  display: flex;
-  width: 100%;
-  align-items: center;
-  gap: 5px;
-}
-
 .arena-vida {
-  flex: 1;
-  min-width: 0;
+  position: absolute;
+  z-index: 2;
+  display: none;
+  width: 72px;
   height: 7px;
   overflow: hidden;
   background: #303746;
   border-radius: 99px;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
 }
 
 .arena-vida-relleno {
@@ -353,12 +350,15 @@ body {
 
 .arena-vida-relleno.vida-baja { background: linear-gradient(90deg, #ff4d6d, #ffb347); }
 .arena-vida-texto {
-  min-width: 38px;
   color: var(--text);
   font-size: 0.58rem;
   font-weight: 900;
-  text-align: left;
+  text-align: center;
   font-variant-numeric: tabular-nums;
+}
+
+.arena-enfrentamiento.sorteando .arena-escudo-contenedor {
+  visibility: hidden;
 }
 
 .arena-vs {
@@ -409,6 +409,7 @@ body {
 
 .arena-resultado {
   position: absolute;
+  z-index: 3;
   right: 6%;
   bottom: 8%;
   left: 6%;
@@ -448,6 +449,7 @@ body {
 .leyenda-pinchos { background: #ff536d; }
 .leyenda-hojas { background: #f4a44b; }
 .leyenda-curacion { background: #39e66b; }
+.leyenda-aceleracion { background: var(--accent); }
 
 .sr-only {
   position: absolute;
@@ -645,8 +647,7 @@ input, select {
   .seccion-header h1 { font-size: 1.2rem; }
   .batalla-central { padding-left: 8px; padding-right: 8px; }
   .arena-enfrentamiento { grid-template-columns: minmax(0, 1fr) 34px minmax(0, 1fr); gap: 4px; }
-  .arena-vida-fila { gap: 3px; }
-  .arena-vida-texto { min-width: 34px; font-size: 0.53rem; }
+  .arena-vida-texto { font-size: 0.53rem; }
   .arena-nombre { font-size: 0.68rem; }
   .arena-ubicacion { font-size: 0.5rem; }
   .arena-estado { font-size: 0.48rem; }

@@ -87,6 +87,12 @@
           { frecuencia: 820, retraso: 0.07, duracion: 0.13 },
         ], "sine", 0.06);
         break;
+      case "aceleracion":
+        reproducirTonos([
+          { frecuencia: 420, duracion: 0.07 },
+          { frecuencia: 880, retraso: 0.05, duracion: 0.16 },
+        ], "triangle", 0.075);
+        break;
       case "resultado":
         reproducirTonos([
           { frecuencia: 523, duracion: 0.2 },

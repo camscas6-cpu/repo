@@ -15,10 +15,10 @@
   const TAU = Math.PI * 2;
   const CONFIG = Object.freeze({
     arenaRadius: 330,
-    ballRadius: 39,
-    initialSpeed: 222,
-    minimumSpeed: 108,
-    maximumSpeed: 308,
+    ballRadius: 58.5,
+    initialSpeed: 333,
+    minimumSpeed: 162,
+    maximumSpeed: 400,
     maximumSeconds: 45,
     ballDamage: 5,
     spikeDamage: 10,
@@ -101,13 +101,24 @@
     });
 
     const blades = [
-      { id: "blade-0", x: 0, y: 0, angle: obstaclePhase + Math.PI / 2, omega: 0.92, length: arenaRadius * 0.16, radius: 6 },
+      {
+        id: "blade-0",
+        x: Math.cos(obstaclePhase) * arenaRadius * 0.42,
+        y: Math.sin(obstaclePhase) * arenaRadius * 0.42,
+        angle: obstaclePhase + Math.PI / 2,
+        omega: 0.92,
+        length: arenaRadius * 0.16,
+        radius: 6,
+      },
     ];
 
-    const healAngle = random() * TAU;
+    const healAngle = obstaclePhase + Math.PI / 2;
     const healDistance = arenaRadius * 0.46;
     const healing = [
       { id: "heal-0", x: Math.cos(healAngle) * healDistance, y: Math.sin(healAngle) * healDistance, radius: 15, active: true, respawnAt: 0, uses: 0 },
+    ];
+    const speedBoosts = [
+      { id: "boost-0", x: 0, y: 0, radius: 24, active: true, respawnAt: 0, uses: 0 },
     ];
 
     const state = {
@@ -119,6 +130,7 @@
       spikes,
       blades,
       healing,
+      speedBoosts,
       events: [],
       eventId: 0,
       ended: false,
@@ -243,7 +255,7 @@
           takeDamage(a, CONFIG.ballDamage, "collision");
           takeDamage(b, CONFIG.ballDamage, "collision");
           state.pairSeparated = false;
-          state.pairCooldown = 0.32;
+          state.pairCooldown = 1.5;
         }
       }
     }
@@ -269,7 +281,7 @@
 
       if ((body.cooldowns[spike.id] || 0) <= 0) {
         takeDamage(body, CONFIG.spikeDamage, "spike", spike.x, spike.y);
-        body.cooldowns[spike.id] = 0.9;
+        body.cooldowns[spike.id] = 3;
       }
     }
 
@@ -314,7 +326,7 @@
 
       if ((body.cooldowns[blade.id] || 0) <= 0) {
         takeDamage(body, CONFIG.bladeDamage, "blade", closestX, closestY);
-        body.cooldowns[blade.id] = 1;
+        body.cooldowns[blade.id] = 3;
       }
     }
 
@@ -335,6 +347,33 @@
         pickup.active = false;
         pickup.uses += 1;
         pickup.respawnAt = state.time + 8;
+        break;
+      }
+    }
+
+    function collectSpeedBoost() {
+      for (const boost of state.speedBoosts) {
+        if (!boost.active || boost.uses >= 3) continue;
+        const reach = bodies[0].radius + boost.radius;
+        const candidates = bodies.filter(body =>
+          body.alive &&
+          Math.hypot(body.vx, body.vy) < CONFIG.maximumSpeed - 0.5 &&
+          distanceSquared(body.x, body.y, boost.x, boost.y) <= reach * reach
+        );
+        if (candidates.length === 0) continue;
+        const body = candidates.length === 1
+          ? candidates[0]
+          : candidates[Math.floor(random() * candidates.length)];
+        const speed = Math.hypot(body.vx, body.vy);
+        const acceleratedSpeed = Math.min(CONFIG.maximumSpeed, speed * 1.35);
+        if (acceleratedSpeed <= speed) continue;
+        body.vx *= acceleratedSpeed / speed;
+        body.vy *= acceleratedSpeed / speed;
+        body.hitFlash = 0.18;
+        boost.active = false;
+        boost.uses += 1;
+        boost.respawnAt = state.time + 6;
+        emit("boost", body, acceleratedSpeed - speed, boost.x, boost.y);
         break;
       }
     }
@@ -370,6 +409,11 @@
           pickup.active = true;
         }
       }
+      for (const boost of state.speedBoosts) {
+        if (!boost.active && boost.uses < 3 && state.time >= boost.respawnAt) {
+          boost.active = true;
+        }
+      }
 
       for (const blade of blades) {
         blade.angle = (blade.angle + blade.omega * STEP) % TAU;
@@ -395,13 +439,14 @@
         keepInsideArena(body);
         controlSpeed(body);
       }
-      for (let iteration = 0; iteration < 3; iteration += 1) {
+      for (let iteration = 0; iteration < 12; iteration += 1) {
         resolveBallCollision();
         for (const body of bodies) {
           if (body.alive) keepInsideArena(body);
         }
       }
       collectHealing();
+      collectSpeedBoost();
 
       finish();
       if (!state.ended && state.time >= CONFIG.maximumSeconds) {
