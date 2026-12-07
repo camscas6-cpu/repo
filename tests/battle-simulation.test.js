@@ -16,7 +16,91 @@ test("all participants start with identical physical attributes", () => {
   assert.equal(state.healing.length, 1);
   assert.equal(state.speedBoosts.length, 1);
   assert.equal(a.radius, 58.5);
-  assert.ok(Math.hypot(a.vx, a.vy) > 300);
+  assert.equal(BattleSimulation.CONFIG.initialSpeed, 375);
+  assert.equal(BattleSimulation.CONFIG.minimumSpeed, 200);
+  assert.equal(BattleSimulation.CONFIG.maximumSpeed, 450);
+  assert.ok(Math.abs(Math.hypot(a.vx, a.vy) - 375) < 1e-9);
+});
+
+test("all rebound types accelerate by ten percent up to the speed cap", () => {
+  function isolatedSimulation() {
+    const simulation = BattleSimulation.create(1234);
+    const { state } = simulation;
+    state.healing.length = 0;
+    state.speedBoosts.length = 0;
+    return simulation;
+  }
+
+  const wall = isolatedSimulation();
+  wall.state.spikes.length = 0;
+  wall.state.blades.length = 0;
+  wall.state.bodies[1].alive = false;
+  const wallBody = wall.state.bodies[0];
+  wallBody.x = wall.state.arenaRadius - wallBody.radius - 1;
+  wallBody.y = 0;
+  wallBody.vx = BattleSimulation.CONFIG.initialSpeed;
+  wallBody.vy = 0;
+  wall.step();
+  assert.ok(Math.abs(Math.hypot(wallBody.vx, wallBody.vy) - 379.5) < 1e-9);
+
+  const cappedWall = isolatedSimulation();
+  cappedWall.state.spikes.length = 0;
+  cappedWall.state.blades.length = 0;
+  cappedWall.state.bodies[1].alive = false;
+  const cappedBody = cappedWall.state.bodies[0];
+  cappedBody.x = cappedWall.state.arenaRadius - cappedBody.radius - 1;
+  cappedBody.y = 0;
+  cappedBody.vx = BattleSimulation.CONFIG.maximumSpeed;
+  cappedBody.vy = 0;
+  cappedWall.step();
+  assert.equal(Math.hypot(cappedBody.vx, cappedBody.vy), BattleSimulation.CONFIG.maximumSpeed);
+
+  const spike = isolatedSimulation();
+  const spikeBody = spike.state.bodies[0];
+  spike.state.bodies[1].alive = false;
+  const spikeObstacle = spike.state.spikes[0];
+  spike.state.spikes.splice(1);
+  spike.state.blades.length = 0;
+  const spikeDistance = Math.hypot(spikeObstacle.x, spikeObstacle.y);
+  const spikeNormalX = spikeObstacle.x / spikeDistance;
+  const spikeNormalY = spikeObstacle.y / spikeDistance;
+  spikeBody.x = spikeObstacle.x - spikeNormalX * (spikeBody.radius + spikeObstacle.radius + 1);
+  spikeBody.y = spikeObstacle.y - spikeNormalY * (spikeBody.radius + spikeObstacle.radius + 1);
+  spikeBody.vx = spikeNormalX * BattleSimulation.CONFIG.initialSpeed;
+  spikeBody.vy = spikeNormalY * BattleSimulation.CONFIG.initialSpeed;
+  spike.step();
+  assert.ok(Math.abs(Math.hypot(spikeBody.vx, spikeBody.vy) - 338.25) < 1e-9);
+
+  const blade = isolatedSimulation();
+  const bladeBody = blade.state.bodies[0];
+  blade.state.bodies[1].alive = false;
+  blade.state.spikes.length = 0;
+  const bladeObstacle = blade.state.blades[0];
+  const bladeDistance = Math.hypot(bladeObstacle.x, bladeObstacle.y);
+  const bladeNormalX = bladeObstacle.x / bladeDistance;
+  const bladeNormalY = bladeObstacle.y / bladeDistance;
+  bladeBody.x = bladeObstacle.x + bladeNormalX * (bladeBody.radius + bladeObstacle.radius + 1);
+  bladeBody.y = bladeObstacle.y + bladeNormalY * (bladeBody.radius + bladeObstacle.radius + 1);
+  bladeBody.vx = -bladeNormalX * BattleSimulation.CONFIG.initialSpeed;
+  bladeBody.vy = -bladeNormalY * BattleSimulation.CONFIG.initialSpeed;
+  blade.step();
+  assert.ok(Math.hypot(bladeBody.vx, bladeBody.vy) > 365);
+
+  const collision = isolatedSimulation();
+  const [a, b] = collision.state.bodies;
+  collision.state.spikes.length = 0;
+  collision.state.blades.length = 0;
+  a.x = -62;
+  a.y = 0;
+  b.x = 62;
+  b.y = 0;
+  a.vx = BattleSimulation.CONFIG.initialSpeed;
+  a.vy = 0;
+  b.vx = -BattleSimulation.CONFIG.initialSpeed;
+  b.vy = 0;
+  collision.step();
+  assert.ok(Math.abs(Math.hypot(a.vx, a.vy) - 363) < 1e-9);
+  assert.ok(Math.abs(Math.hypot(b.vx, b.vy) - 363) < 1e-9);
 });
 
 test("a seed reproduces the same simulation result", () => {
@@ -52,7 +136,7 @@ test("1000 seeded battles finish within the target and have no systematic side w
       event => event.type === "collision" && event.side === "A"
     );
     for (let index = 1; index < impacts.length; index += 1) {
-      assert.ok(impacts[index].time - impacts[index - 1].time >= 1.5 - BattleSimulation.STEP);
+      assert.ok(impacts[index].time - impacts[index - 1].time >= 3.5 - BattleSimulation.STEP);
     }
   }
 

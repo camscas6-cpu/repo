@@ -161,29 +161,12 @@
     context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
   }
 
-  function positionHealthBars(state, scale) {
-    for (let index = 0; index < 2; index += 1) {
-      const bar = getElement(`vida-barra-${index === 0 ? "a" : "b"}`);
-      const body = state && state.bodies[index];
-      if (!body) {
-        bar.style.display = "none";
-        continue;
-      }
-
-      bar.style.display = "block";
-      bar.style.width = `${body.radius * 1.65 * scale}px`;
-      bar.style.left = `${canvasWidth / 2 + body.x * scale}px`;
-      bar.style.top = `${canvasHeight / 2 + (body.y - body.radius - 19) * scale}px`;
-    }
-  }
-
   function drawArena(state, participants, renderDelta = 0) {
     prepareCanvas();
     context.clearRect(0, 0, canvasWidth, canvasHeight);
 
     const radius = state ? state.arenaRadius : BattleSimulation.CONFIG.arenaRadius;
     const scale = Math.min(canvasWidth, canvasHeight) / (radius * 2 + 38);
-    positionHealthBars(state, scale);
     context.save();
     context.translate(canvasWidth / 2, canvasHeight / 2);
     context.scale(scale, scale);
@@ -376,6 +359,7 @@
       context.beginPath();
       context.arc(0, 0, body.radius * 0.8, 0, Math.PI * 2);
       context.fill();
+      drawHealthRing(body);
       context.globalAlpha = 1;
       context.fillStyle = "#fff";
       context.font = "bold 12px sans-serif";
@@ -393,9 +377,7 @@
     context.arc(0, 0, body.radius, 0, Math.PI * 2);
     context.fill();
     context.shadowBlur = 0;
-    context.strokeStyle = hit ? "#fff" : "rgba(241, 245, 249, 0.95)";
-    context.lineWidth = 2.5;
-    context.stroke();
+    drawHealthRing(body);
 
     const image = participant && imageFor(participant.image);
     context.save();
@@ -416,6 +398,30 @@
       context.fillText((participant && participant.name || side).charAt(0).toUpperCase(), 0, 1);
     }
     context.restore();
+    context.restore();
+  }
+
+  function drawHealthRing(body) {
+    const hp = Math.max(0, Math.min(100, body.hp));
+    const radius = body.radius - 3.5;
+    const startAngle = -Math.PI / 2;
+    context.save();
+    context.lineWidth = 6.5;
+    context.lineCap = "round";
+    context.strokeStyle = "rgba(255, 255, 255, 0.22)";
+    context.beginPath();
+    context.arc(0, 0, radius, 0, Math.PI * 2);
+    context.stroke();
+
+    if (hp > 0) {
+      const color = hp > 60 ? "#39e66b" : hp > 30 ? "#f1bf00" : "#ff4d6d";
+      context.strokeStyle = color;
+      context.shadowColor = color;
+      context.shadowBlur = 8;
+      context.beginPath();
+      context.arc(0, 0, radius, startAngle, startAngle + Math.PI * 2 * hp / 100);
+      context.stroke();
+    }
     context.restore();
   }
 

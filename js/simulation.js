@@ -16,9 +16,9 @@
   const CONFIG = Object.freeze({
     arenaRadius: 330,
     ballRadius: 58.5,
-    initialSpeed: 333,
-    minimumSpeed: 162,
-    maximumSpeed: 400,
+    initialSpeed: 375,
+    minimumSpeed: 200,
+    maximumSpeed: 450,
     maximumSeconds: 45,
     ballDamage: 5,
     spikeDamage: 10,
@@ -157,6 +157,15 @@
       if (state.events.length > 120) state.events.shift();
     }
 
+    function accelerateOnRebound(body) {
+      const speed = Math.hypot(body.vx, body.vy);
+      if (speed <= 0) return;
+      const acceleratedSpeed = Math.min(CONFIG.maximumSpeed, speed * 1.1);
+      const scale = acceleratedSpeed / speed;
+      body.vx *= scale;
+      body.vy *= scale;
+    }
+
     function takeDamage(body, amount, type, x, y) {
       if (!body.alive || body.hp <= 0) return;
       body.hp = Math.max(0, body.hp - amount * body.resistance);
@@ -219,6 +228,7 @@
       if (outwardSpeed > 0) {
         body.vx -= 1.92 * outwardSpeed * normalX;
         body.vy -= 1.92 * outwardSpeed * normalY;
+        accelerateOnRebound(body);
       }
     }
 
@@ -250,12 +260,14 @@
         a.vy -= impulse * normalY / a.mass;
         b.vx += impulse * normalX / b.mass;
         b.vy += impulse * normalY / b.mass;
+        accelerateOnRebound(a);
+        accelerateOnRebound(b);
 
         if (state.pairSeparated && state.pairCooldown <= 0 && -relativeSpeed > 35) {
           takeDamage(a, CONFIG.ballDamage, "collision");
           takeDamage(b, CONFIG.ballDamage, "collision");
           state.pairSeparated = false;
-          state.pairCooldown = 1.5;
+          state.pairCooldown = 3.5;
         }
       }
     }
@@ -277,11 +289,12 @@
       if (inwardSpeed < 0) {
         body.vx -= 1.82 * inwardSpeed * normalX;
         body.vy -= 1.82 * inwardSpeed * normalY;
+        accelerateOnRebound(body);
       }
 
       if ((body.cooldowns[spike.id] || 0) <= 0) {
         takeDamage(body, CONFIG.spikeDamage, "spike", spike.x, spike.y);
-        body.cooldowns[spike.id] = 3;
+        body.cooldowns[spike.id] = 7.5;
       }
     }
 
@@ -322,11 +335,12 @@
       if (inwardSpeed < 0) {
         body.vx -= 1.9 * inwardSpeed * normalX;
         body.vy -= 1.9 * inwardSpeed * normalY;
+        accelerateOnRebound(body);
       }
 
       if ((body.cooldowns[blade.id] || 0) <= 0) {
         takeDamage(body, CONFIG.bladeDamage, "blade", closestX, closestY);
-        body.cooldowns[blade.id] = 3;
+        body.cooldowns[blade.id] = 7.5;
       }
     }
 
