@@ -357,10 +357,6 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-.arena-enfrentamiento.sorteando .arena-escudo-contenedor {
-  visibility: hidden;
-}
-
 .arena-vs {
   display: flex;
   min-height: 63px;

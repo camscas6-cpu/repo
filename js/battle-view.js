@@ -403,7 +403,7 @@
     context.arc(0, 0, body.radius * 0.87, 0, Math.PI * 2);
     context.clip();
     if (image && image.complete && image.naturalWidth > 0) {
-      const box = body.radius * 1.2;
+      const box = body.radius * 1.5;
       const ratio = Math.min(box / image.naturalWidth, box / image.naturalHeight);
       const width = image.naturalWidth * ratio;
       const height = image.naturalHeight * ratio;
