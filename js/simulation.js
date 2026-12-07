@@ -15,10 +15,10 @@
   const TAU = Math.PI * 2;
   const CONFIG = Object.freeze({
     arenaRadius: 330,
-    ballRadius: 26,
-    initialSpeed: 148,
-    minimumSpeed: 72,
-    maximumSpeed: 205,
+    ballRadius: 39,
+    initialSpeed: 222,
+    minimumSpeed: 108,
+    maximumSpeed: 308,
     maximumSeconds: 45,
     ballDamage: 5,
     spikeDamage: 10,
@@ -89,8 +89,8 @@
     ];
 
     const obstaclePhase = random() * TAU;
-    const spikes = Array.from({ length: 8 }, (_, index) => {
-      const spikeAngle = obstaclePhase + index * TAU / 8;
+    const spikes = Array.from({ length: 2 }, (_, index) => {
+      const spikeAngle = obstaclePhase + index * Math.PI;
       const position = arenaRadius * 0.68;
       return {
         id: `spike-${index}`,
@@ -100,19 +100,14 @@
       };
     });
 
-    const bladeDistance = arenaRadius * 0.52;
-    const bladeX = Math.cos(obstaclePhase) * bladeDistance;
-    const bladeY = Math.sin(obstaclePhase) * bladeDistance;
     const blades = [
-      { id: "blade-0", x: bladeX, y: bladeY, angle: obstaclePhase + Math.PI / 2, omega: 0.92, length: arenaRadius * 0.22, radius: 8 },
-      { id: "blade-1", x: -bladeX, y: -bladeY, angle: obstaclePhase + Math.PI / 2, omega: 0.92, length: arenaRadius * 0.22, radius: 8 },
+      { id: "blade-0", x: 0, y: 0, angle: obstaclePhase + Math.PI / 2, omega: 0.92, length: arenaRadius * 0.16, radius: 6 },
     ];
 
     const healAngle = random() * TAU;
     const healDistance = arenaRadius * 0.46;
     const healing = [
       { id: "heal-0", x: Math.cos(healAngle) * healDistance, y: Math.sin(healAngle) * healDistance, radius: 15, active: true, respawnAt: 0, uses: 0 },
-      { id: "heal-1", x: -Math.cos(healAngle) * healDistance, y: -Math.sin(healAngle) * healDistance, radius: 15, active: true, respawnAt: 0, uses: 0 },
     ];
 
     const state = {
@@ -399,6 +394,12 @@
         for (const blade of blades) resolveBlade(body, blade);
         keepInsideArena(body);
         controlSpeed(body);
+      }
+      for (let iteration = 0; iteration < 3; iteration += 1) {
+        resolveBallCollision();
+        for (const body of bodies) {
+          if (body.alive) keepInsideArena(body);
+        }
       }
       collectHealing();
 

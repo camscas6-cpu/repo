@@ -19,11 +19,6 @@
   let canvasHeight = 0;
   let pixelRatio = 1;
 
-  const SIDE_COLORS = {
-    A: { main: "#e34b5f", glow: "rgba(227, 75, 95, 0.42)" },
-    B: { main: "#39a9ff", glow: "rgba(57, 169, 255, 0.42)" },
-  };
-
   function getElement(id) {
     return document.getElementById(id);
   }
@@ -82,7 +77,6 @@
           imageContainer.classList.remove("tiene-escudo");
         }
       }
-      imageContainer.style.setProperty("--color-equipo", SIDE_COLORS[side].main);
       const placeholder = imageContainer.querySelector(".arena-escudo-placeholder");
       if (placeholder) {
         placeholder.textContent = url
@@ -132,7 +126,7 @@
     const name = participant ? participant.name : "Un municipio";
     switch (event.type) {
       case "collision":
-        return "¡Choque entre esferas!";
+        return "¡Choque entre escudos!";
       case "spike":
         return `${name} toca los pinchos · −${event.amount} HP`;
       case "blade":
@@ -144,7 +138,7 @@
       case "last-stand":
         return `${name} sobrevive al impacto final.`;
       case "unstuck":
-        return "Las esferas recuperan velocidad.";
+        return "Los escudos recuperan velocidad.";
       default:
         return "¡Impacto en la arena!";
     }
@@ -325,7 +319,6 @@
   }
 
   function drawBody(body, participant, side) {
-    const color = SIDE_COLORS[side];
     context.save();
     context.translate(body.x, body.y);
     if (!body.alive) {
@@ -344,18 +337,15 @@
     }
 
     const hit = body.hitFlash > 0;
-    context.shadowColor = hit ? "#fff" : color.glow;
-    context.shadowBlur = hit ? 28 : 18;
-    const fill = context.createRadialGradient(-body.radius * 0.3, -body.radius * 0.35, 2, 0, 0, body.radius);
-    fill.addColorStop(0, hit ? "#fff6dc" : "#48576b");
-    fill.addColorStop(1, hit ? "#ff9f4b" : "#172334");
-    context.fillStyle = fill;
+    context.shadowColor = hit ? "#fff" : "rgba(225, 233, 245, 0.45)";
+    context.shadowBlur = hit ? 24 : 12;
+    context.fillStyle = hit ? "#fff6dc" : "rgba(11, 17, 27, 0.94)";
     context.beginPath();
     context.arc(0, 0, body.radius, 0, Math.PI * 2);
     context.fill();
     context.shadowBlur = 0;
-    context.strokeStyle = color.main;
-    context.lineWidth = 3;
+    context.strokeStyle = hit ? "#fff" : "rgba(241, 245, 249, 0.95)";
+    context.lineWidth = 2.5;
     context.stroke();
 
     const image = participant && imageFor(participant.image);

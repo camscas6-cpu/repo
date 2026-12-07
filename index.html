@@ -45,38 +45,47 @@
     <!-- Pantalla: Batalla -->
     <section id="sec-batalla" class="section active pantalla-batalla">
       <main class="batalla-central">
-        <div class="arena-cabecera">
-          <div>
-            <span class="arena-etiqueta">SUPERVIVENCIA MUNICIPAL</span>
-            <div class="arena-evento" id="arena-evento" role="status" aria-live="polite">
-              Pulsa ▶ para sortear municipios y comenzar.
-            </div>
-          </div>
-          <div class="arena-tiempo" id="arena-tiempo" aria-label="Tiempo de batalla">00:00</div>
-        </div>
-
-        <article class="arena-participante equipo-a" id="card-a">
-          <div class="arena-escudo-contenedor" id="imagen-a">
-            <img class="arena-escudo" alt="" />
-            <span class="arena-escudo-placeholder" aria-hidden="true">A</span>
-          </div>
-          <div class="arena-datos-participante">
-            <div class="arena-identidad">
-              <h2 class="arena-nombre" id="nombre-a">Municipio A</h2>
-              <span class="arena-ubicacion" id="ubicacion-a"></span>
-            </div>
+        <div class="arena-enfrentamiento">
+          <article class="arena-participante equipo-a" id="card-a">
             <div class="arena-vida-fila">
+              <span class="arena-vida-texto" id="vida-texto-a">100 HP</span>
               <div class="arena-vida" id="vida-barra-a" role="progressbar" aria-label="Vida de municipio A" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
                 <div class="arena-vida-relleno" id="vida-relleno-a"></div>
               </div>
-              <span class="arena-vida-texto" id="vida-texto-a">100 HP</span>
             </div>
+            <div class="arena-escudo-contenedor" id="imagen-a">
+              <img class="arena-escudo" alt="" />
+              <span class="arena-escudo-placeholder" aria-hidden="true">A</span>
+            </div>
+            <h2 class="arena-nombre" id="nombre-a">Municipio A</h2>
+            <span class="arena-ubicacion" id="ubicacion-a"></span>
+            <span class="arena-estado" id="estado-a"></span>
+          </article>
+
+          <div class="arena-vs" aria-label="Enfrentamiento">
+            <span>VS</span>
+            <div class="arena-tiempo" id="arena-tiempo" aria-label="Tiempo de batalla">00:00</div>
           </div>
-          <span class="arena-estado" id="estado-a"></span>
-        </article>
+
+          <article class="arena-participante equipo-b" id="card-b">
+            <div class="arena-vida-fila">
+              <span class="arena-vida-texto" id="vida-texto-b">100 HP</span>
+              <div class="arena-vida" id="vida-barra-b" role="progressbar" aria-label="Vida de municipio B" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+                <div class="arena-vida-relleno" id="vida-relleno-b"></div>
+              </div>
+            </div>
+            <div class="arena-escudo-contenedor" id="imagen-b">
+              <img class="arena-escudo" alt="" />
+              <span class="arena-escudo-placeholder" aria-hidden="true">B</span>
+            </div>
+            <h2 class="arena-nombre" id="nombre-b">Municipio B</h2>
+            <span class="arena-ubicacion" id="ubicacion-b"></span>
+            <span class="arena-estado" id="estado-b"></span>
+          </article>
+        </div>
 
         <div class="arena-contenedor">
-          <canvas id="arena-canvas" aria-label="Arena circular con esferas, pinchos, obstáculos giratorios y curaciones">
+          <canvas id="arena-canvas" aria-label="Arena circular con escudos, dos pinchos, un aspa giratoria y una curación">
             Tu navegador no admite canvas.
           </canvas>
           <div class="arena-resultado" id="arena-result" role="status" aria-live="polite">
@@ -84,29 +93,13 @@
           </div>
         </div>
 
-        <article class="arena-participante equipo-b" id="card-b">
-          <div class="arena-escudo-contenedor" id="imagen-b">
-            <img class="arena-escudo" alt="" />
-            <span class="arena-escudo-placeholder" aria-hidden="true">B</span>
-          </div>
-          <div class="arena-datos-participante">
-            <div class="arena-identidad">
-              <h2 class="arena-nombre" id="nombre-b">Municipio B</h2>
-              <span class="arena-ubicacion" id="ubicacion-b"></span>
-            </div>
-            <div class="arena-vida-fila">
-              <div class="arena-vida" id="vida-barra-b" role="progressbar" aria-label="Vida de municipio B" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
-                <div class="arena-vida-relleno" id="vida-relleno-b"></div>
-              </div>
-              <span class="arena-vida-texto" id="vida-texto-b">100 HP</span>
-            </div>
-          </div>
-          <span class="arena-estado" id="estado-b"></span>
-        </article>
+        <div class="arena-evento" id="arena-evento" role="status" aria-live="polite">
+          Pulsa ▶ para sortear municipios y comenzar.
+        </div>
 
         <div class="arena-leyenda" aria-label="Elementos de la arena">
-          <span><i class="leyenda-pinchos"></i>Pinchos</span>
-          <span><i class="leyenda-hojas"></i>Aspas giratorias</span>
+          <span><i class="leyenda-pinchos"></i>2 pinchos</span>
+          <span><i class="leyenda-hojas"></i>1 aspa</span>
           <span><i class="leyenda-curacion"></i>Curación</span>
         </div>
       </main>

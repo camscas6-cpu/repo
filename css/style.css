@@ -244,77 +244,41 @@ body {
   white-space: nowrap;
 }
 
-.arena-cabecera {
-  display: flex;
+.arena-enfrentamiento {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 40px minmax(0, 1fr);
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  min-height: 40px;
-}
-
-.arena-etiqueta {
-  display: block;
-  color: var(--accent);
-  font-size: 0.58rem;
-  font-weight: 900;
-  letter-spacing: 1.2px;
-}
-
-.arena-evento {
-  min-height: 1.2em;
-  max-width: min(70vw, 480px);
-  overflow: hidden;
-  color: var(--text);
-  font-size: 0.68rem;
-  font-weight: 700;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.arena-tiempo {
-  color: var(--accent);
-  font-size: 1.3rem;
-  font-weight: 900;
-  font-variant-numeric: tabular-nums;
-  text-shadow: 0 0 12px var(--accent-glow);
+  gap: clamp(4px, 2vw, 14px);
+  width: min(100%, 640px);
+  margin: 0 auto;
 }
 
 .arena-participante {
-  --color-equipo: #e34b5f;
-  display: grid;
-  grid-template-columns: 44px minmax(0, 1fr) auto;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
   align-items: center;
-  gap: 9px;
-  width: 100%;
-  min-height: 58px;
-  padding: 6px 9px;
-  overflow: hidden;
-  background: linear-gradient(100deg, rgba(19, 23, 32, 0.98), rgba(27, 33, 45, 0.88));
-  border: 1px solid var(--border);
-  border-left: 3px solid var(--color-equipo);
-  border-radius: 12px;
-  transition: border-color 0.2s, box-shadow 0.2s, opacity 0.2s;
+  gap: 4px;
+  padding: 2px;
+  text-align: center;
+  transition: filter 0.2s, opacity 0.2s;
 }
 
-.arena-participante.equipo-b {
-  --color-equipo: #39a9ff;
-}
-
-.arena-participante.winner {
+.arena-participante.winner .arena-escudo-contenedor {
   border-color: var(--ganador);
-  box-shadow: 0 0 18px rgba(57, 230, 107, 0.28);
+  box-shadow: 0 0 18px rgba(57, 230, 107, 0.38);
 }
 
-.arena-participante.loser { opacity: 0.65; }
+.arena-participante.loser { opacity: 0.55; }
 
 .arena-escudo-contenedor {
   display: grid;
   place-items: center;
-  width: 42px;
-  height: 42px;
+  width: 63px;
+  height: 63px;
   overflow: hidden;
-  background: #f3f4f6;
-  border: 2px solid var(--color-equipo);
+  background: radial-gradient(circle, #273246, #111827);
+  border: 2px solid rgba(241, 191, 0, 0.78);
   border-radius: 50%;
 }
 
@@ -322,26 +286,20 @@ body {
   display: none;
   width: 100%;
   height: 100%;
-  padding: 4px;
+  padding: 3px;
   object-fit: contain;
 }
 
 .arena-escudo-contenedor.tiene-escudo .arena-escudo { display: block; }
 .arena-escudo-contenedor.tiene-escudo .arena-escudo-placeholder { display: none; }
-.arena-escudo-placeholder { color: #242a33; font-size: 1.15rem; font-weight: 900; }
-
-.arena-datos-participante { min-width: 0; }
-.arena-identidad {
-  display: block;
-  min-width: 0;
-  margin-bottom: 4px;
-}
+.arena-escudo-placeholder { color: var(--text); font-size: 1.25rem; font-weight: 900; }
 
 .arena-nombre {
   display: -webkit-box;
+  max-width: 100%;
   overflow: hidden;
   color: var(--text);
-  font-size: clamp(0.72rem, 3.2vw, 0.86rem);
+  font-size: clamp(0.68rem, 3.2vw, 0.86rem);
   font-weight: 900;
   line-height: 1.05;
   -webkit-box-orient: vertical;
@@ -350,21 +308,35 @@ body {
 
 .arena-ubicacion {
   display: block;
+  max-width: 100%;
   overflow: hidden;
   color: var(--text-muted);
-  font-size: 0.55rem;
+  font-size: 0.52rem;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+.arena-estado {
+  min-height: 0.8em;
+  color: transparent;
+  font-size: 0.55rem;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.arena-estado.ganador { color: var(--ganador); }
+.arena-estado.eliminado { color: var(--perdedor); }
+
 .arena-vida-fila {
   display: flex;
+  width: 100%;
   align-items: center;
-  gap: 7px;
+  gap: 5px;
 }
 
 .arena-vida {
   flex: 1;
+  min-width: 0;
   height: 7px;
   overflow: hidden;
   background: #303746;
@@ -381,25 +353,32 @@ body {
 
 .arena-vida-relleno.vida-baja { background: linear-gradient(90deg, #ff4d6d, #ffb347); }
 .arena-vida-texto {
-  min-width: 45px;
+  min-width: 38px;
   color: var(--text);
-  font-size: 0.62rem;
+  font-size: 0.58rem;
   font-weight: 900;
-  text-align: right;
+  text-align: left;
   font-variant-numeric: tabular-nums;
 }
 
-.arena-estado {
-  min-width: 54px;
-  color: transparent;
-  font-size: 0.55rem;
+.arena-vs {
+  display: flex;
+  min-height: 63px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  color: var(--accent);
+  font-size: 0.82rem;
   font-weight: 900;
-  text-align: right;
-  white-space: nowrap;
 }
 
-.arena-estado.ganador { color: var(--ganador); }
-.arena-estado.eliminado { color: var(--perdedor); }
+.arena-tiempo {
+  color: var(--text);
+  font-size: 0.72rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
 
 .arena-contenedor {
   position: relative;
@@ -408,6 +387,18 @@ body {
   width: min(92vw, 52dvh, 520px);
   aspect-ratio: 1;
   filter: drop-shadow(0 10px 24px rgba(0, 0, 0, 0.32));
+}
+
+.arena-evento {
+  width: 100%;
+  min-height: 1.2em;
+  overflow: hidden;
+  color: var(--text);
+  font-size: 0.66rem;
+  font-weight: 700;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 #arena-canvas {
@@ -621,12 +612,11 @@ input, select {
   .seccion-header h1 { font-size: 1.6rem; }
 
   .batalla-central { max-width: 840px; padding: 12px 30px; }
+  .arena-enfrentamiento { gap: 14px; }
   .arena-contenedor { width: min(100%, 55dvh, 620px); }
-  .arena-participante { min-height: 66px; padding: 8px 12px; }
-  .arena-escudo-contenedor { width: 50px; height: 50px; }
   .arena-nombre { font-size: 1rem; }
   .arena-evento { font-size: 0.78rem; }
-  .arena-tiempo { font-size: 1.6rem; }
+  .arena-tiempo { font-size: 0.82rem; }
   .mensaje { font-size: 1.3rem; }
 
   .estadisticas-grid { grid-template-columns: repeat(4, 1fr); }
@@ -654,11 +644,12 @@ input, select {
   .btn-menu { padding: 4px; font-size: 1.25rem; }
   .seccion-header h1 { font-size: 1.2rem; }
   .batalla-central { padding-left: 8px; padding-right: 8px; }
-  .arena-participante { grid-template-columns: 38px minmax(0, 1fr) auto; gap: 6px; }
-  .arena-escudo-contenedor { width: 36px; height: 36px; }
-  .arena-identidad { gap: 4px; }
-  .arena-nombre { font-size: 0.78rem; }
+  .arena-enfrentamiento { grid-template-columns: minmax(0, 1fr) 34px minmax(0, 1fr); gap: 4px; }
+  .arena-vida-fila { gap: 3px; }
+  .arena-vida-texto { min-width: 34px; font-size: 0.53rem; }
+  .arena-nombre { font-size: 0.68rem; }
   .arena-ubicacion { font-size: 0.5rem; }
+  .arena-estado { font-size: 0.48rem; }
   .arena-leyenda { gap: 8px; font-size: 0.5rem; }
 }
 

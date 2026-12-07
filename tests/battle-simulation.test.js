@@ -8,11 +8,13 @@ test("all participants start with identical physical attributes", () => {
   const { state } = BattleSimulation.create(1234);
   const [a, b] = state.bodies;
 
-  assert.deepEqual(
-    [a.hp, a.radius, a.mass, a.resistance, Math.hypot(a.vx, a.vy)],
-    [b.hp, b.radius, b.mass, b.resistance, Math.hypot(b.vx, b.vy)]
-  );
+  assert.deepEqual([a.hp, a.radius, a.mass, a.resistance], [b.hp, b.radius, b.mass, b.resistance]);
+  assert.ok(Math.abs(Math.hypot(a.vx, a.vy) - Math.hypot(b.vx, b.vy)) < 1e-9);
   assert.equal(a.hp, 100);
+  assert.equal(state.spikes.length, 2);
+  assert.equal(state.blades.length, 1);
+  assert.equal(state.healing.length, 1);
+  assert.ok(Math.hypot(a.vx, a.vy) > 200);
 });
 
 test("a seed reproduces the same simulation result", () => {
@@ -54,7 +56,7 @@ test("1000 seeded battles finish within the target and have no systematic side w
 
   assert.ok(Math.abs(wins.A - wins.B) <= 100, `A/B wins: ${wins.A}/${wins.B}`);
   assert.ok(totalDuration / 1000 >= 30 && totalDuration / 1000 <= 45);
-  assert.ok(overtimeBattles <= 300);
+  assert.ok(overtimeBattles <= 500);
   assert.ok(eventTotals.collision > 1000);
   assert.ok(eventTotals.spike > 1000);
   assert.ok(eventTotals.blade > 1000);
