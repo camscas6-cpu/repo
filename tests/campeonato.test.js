@@ -24,7 +24,7 @@ function crearContexto() {
   return context;
 }
 
-function cargarStorage(almacenInicial = null, clave = "espanaenguerra_v5") {
+function cargarStorage(almacenInicial = null, clave = "espanaenguerra_v6") {
   let valor = almacenInicial;
   const localStorage = {
     getItem(nombre) {
@@ -87,30 +87,40 @@ function jugarCampeonato(context, campeonato, semillaBase = 1000, limite = 200) 
   return combates;
 }
 
-test("crear reparte 195 países en 13 grupos de 15 con batallas de 8 y 7", () => {
+test("crear reparte 194 países en 12 grupos de 15 y uno de 14", () => {
   const context = crearContexto();
   const paises = context.window.PAISES_MUESTRA;
   const campeonato = context.Campeonato.crear(paises, { semilla: 424242 });
 
   assert.equal(campeonato.grupos.length, 13);
+  assert.equal(campeonato.totalPaises, 194);
+  assert.equal(paises.some(pais => pais.id === "il"), false);
   const ids = [];
   for (const grupo of campeonato.grupos) {
-    assert.equal(grupo.participantes.length, 15);
-    assert.equal(new Set(grupo.participantes).size, 15);
+    const tamano = grupo.participantes.length;
+    assert.ok(tamano === 14 || tamano === 15);
+    assert.equal(new Set(grupo.participantes).size, tamano);
     assert.equal(grupo.batallas.length, 2);
-    assert.equal(grupo.batallas[0].participantes.length, 8);
-    assert.equal(grupo.batallas[1].participantes.length, 7);
+    assert.equal(grupo.batallas[0].participantes.length, Math.ceil(tamano / 2));
+    assert.equal(grupo.batallas[1].participantes.length, Math.floor(tamano / 2));
+    const participantesEnBatallas = grupo.batallas.flatMap(batalla => batalla.participantes);
+    assert.deepEqual(
+      [...new Set(participantesEnBatallas)].sort(),
+      [...grupo.participantes].sort()
+    );
     ids.push(...grupo.participantes);
   }
-  assert.equal(ids.length, 195);
-  assert.equal(new Set(ids).size, 195);
+  assert.equal(campeonato.grupos.filter(grupo => grupo.participantes.length === 15).length, 12);
+  assert.equal(campeonato.grupos.filter(grupo => grupo.participantes.length === 14).length, 1);
+  assert.equal(ids.length, 194);
+  assert.equal(new Set(ids).size, 194);
   assert.equal(campeonato.fase, context.Campeonato.FASES.CLASIFICACION);
   assert.ok(campeonato.grupos.every(grupo =>
     grupo.batallas.every(batalla => !batalla.resultado && batalla.estado === "pendiente")
   ));
 });
 
-test("crear es determinista con la misma semilla y rechaza catálogos incompletos", () => {
+test("crear es determinista y acepta catálogos de distinto tamaño", () => {
   const context = crearContexto();
   const paises = context.window.PAISES_MUESTRA;
   const a = context.Campeonato.crear(paises, { semilla: 777 });
@@ -120,7 +130,10 @@ test("crear es determinista con la misma semilla y rechaza catálogos incompleto
     a.grupos.map(grupo => grupo.participantes),
     b.grupos.map(grupo => grupo.participantes)
   );
-  assert.throws(() => context.Campeonato.crear(paises.slice(0, 194)), /195 países/);
+  const menor = context.Campeonato.crear(paises.slice(0, 193), { semilla: 777 });
+  assert.equal(menor.totalPaises, 193);
+  assert.equal(context.Campeonato.validar(menor, paises.slice(0, 193)).ok, true);
+  assert.throws(() => context.Campeonato.crear(paises.slice(0, 1)), /al menos 2 países/);
 });
 
 test("un campeonato completo produce 52 + 26 → 13 → 11 + 1 = 64 únicos", () => {
@@ -136,7 +149,7 @@ test("un campeonato completo produce 52 + 26 → 13 → 11 + 1 = 64 únicos", ()
   const validacion = Campeonato.validar(campeonato, paises);
   assert.equal(validacion.ok, true, validacion.errores.join(" | "));
   assert.deepEqual({ ...validacion.conteos }, {
-    paises: 195,
+    paises: 194,
     grupos: 13,
     batallasClasificacion: 26,
     batallasClasificacionCompletadas: 26,
@@ -252,6 +265,53 @@ test("el bracket se crea, se llena y propaga resultados hasta definir campeón",
   ));
 });
 
+test("las rivalidades ajustan partidos pendientes y la repetición sustituye el resultado", () => {
+  const context = crearContexto();
+  const Campeonato = context.Campeonato;
+  const campeonato = Campeonato.crear(context.window.PAISES_MUESTRA, { semilla: 2028 });
+  assert.equal(jugarCampeonato(context, campeonato, 6000, 40), 40);
+
+  const bracket = campeonato.bracket;
+  const ronda64 = bracket.rondas.find(ronda => ronda.id === "r64");
+  const descriptor = Campeonato.obtenerSiguienteBatalla(campeonato);
+  const [ganadorOriginal, perdedor] = descriptor.participantes;
+  Campeonato.registrarResultado(campeonato, descriptor, {
+    ganador: ganadorOriginal,
+    perdedor,
+    duracion: 10,
+    semilla: 7000,
+  });
+
+  const destino = descriptor.id;
+  const partido = ronda64.partidos.find(item => item.id === destino);
+  const partidoDestino = bracket.rondas
+    .find(ronda => ronda.id === "r32")
+    .partidos.find(item => item.id === partido.destinoGanador.partidoId);
+  const ladoDestino = partido.destinoGanador.lado === 0 ? "a" : "b";
+  assert.equal(partidoDestino[ladoDestino], ganadorOriginal);
+
+  Campeonato.reabrirResultado(campeonato, descriptor);
+  assert.equal(partido.estado, "pendiente");
+  assert.equal(partidoDestino[ladoDestino], null);
+  assert.equal(Campeonato.obtenerSiguienteBatalla(campeonato).id, descriptor.id);
+
+  Campeonato.registrarResultado(campeonato, descriptor, {
+    ganador: perdedor,
+    perdedor: ganadorOriginal,
+    duracion: 11,
+    semilla: 7001,
+  });
+  assert.equal(partidoDestino[ladoDestino], perdedor);
+
+  const pareja = [ronda64.partidos[1].a, ronda64.partidos[2].a];
+  assert.equal(Campeonato.aplicarRivalidades(campeonato, [pareja]), 1);
+  assert.ok(ronda64.partidos.some(item =>
+    [item.a, item.b].includes(pareja[0]) && [item.a, item.b].includes(pareja[1])
+  ));
+  const participantes = ronda64.partidos.flatMap(item => [item.a, item.b]);
+  assert.equal(new Set(participantes).size, participantes.length);
+});
+
 test("el ranking preliminar ordena por tiempo y manda los 2 más lentos a la repesca", () => {
   const context = crearContexto();
   const Campeonato = context.Campeonato;
@@ -305,7 +365,7 @@ test("registrar un resultado en una batalla ya completada falla", () => {
   );
 });
 
-test("storage v5 guarda, carga y descarta partidas de versiones anteriores", () => {
+test("storage v6 guarda, carga y descarta partidas de versiones anteriores", () => {
   const context = crearContexto();
   const Campeonato = context.Campeonato;
   const paises = context.window.PAISES_MUESTRA;
@@ -316,20 +376,29 @@ test("storage v5 guarda, carga y descarta partidas de versiones anteriores", () 
   const estadoValido = storage.context.window.estadoInicial(campeonato);
   assert.equal(storage.context.window.Storage.guardar(estadoValido), true);
   const recuperado = storage.context.window.Storage.cargar();
-  assert.equal(recuperado.version, 5);
+  assert.equal(recuperado.version, 6);
   assert.equal(recuperado.campeonato.grupos.length, 13);
   assert.equal(recuperado.partidosTotales, 0);
+  assert.equal(recuperado.configuracion.emparejamientosRivales, false);
+
+  const partidaAnterior = JSON.parse(JSON.stringify(estadoValido));
+  delete partidaAnterior.configuracion.emparejamientosRivales;
+  storage.localStorage.setItem("espanaenguerra_v6", JSON.stringify(partidaAnterior));
+  assert.equal(
+    storage.context.window.Storage.cargar().configuracion.emparejamientosRivales,
+    false
+  );
 
   const v4 = storage.context.window.Storage;
-  assert.equal(storage.localStorage.getItem("espanaenguerra_v5") != null, true);
+  assert.equal(storage.localStorage.getItem("espanaenguerra_v6") != null, true);
   storage.localStorage.setItem(
-    "espanaenguerra_v5",
-    JSON.stringify({ version: 4, municipios: [] })
+    "espanaenguerra_v6",
+    JSON.stringify({ version: 5, municipios: [] })
   );
   assert.equal(v4.cargar(), null);
 });
 
-test("storage v5 rechaza una estructura de campeonato inválida", () => {
+test("storage v6 rechaza una estructura de campeonato inválida", () => {
   const context = crearContexto();
   const Campeonato = context.Campeonato;
   const paises = context.window.PAISES_MUESTRA;

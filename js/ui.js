@@ -788,7 +788,7 @@ const UI = {
       : null;
 
     const tarjetas = [
-      { label: "Países", valor: 195 },
+      { label: "Países", valor: campeonato.totalPaises },
       { label: "Batallas disputadas", valor: estado.partidosTotales || 0 },
       { label: "Clasificación", valor: `${resumen.batallasClasificacionCompletadas}/${resumen.batallasClasificacion}` },
       { label: "Directos a 64", valor: resumen.directosClasificacion },
@@ -814,7 +814,7 @@ const UI = {
 
     const resumen = window.Campeonato.resumen(campeonato);
     const tarjetas = [
-      { valor: 195, label: "Países" },
+      { valor: campeonato.totalPaises, label: "Países" },
       { valor: resumen.grupos, label: "Grupos" },
       { valor: `${resumen.batallasClasificacionCompletadas}/${resumen.batallasClasificacion}`, label: "Batallas clasificación" },
       { valor: resumen.directosClasificacion, label: "Directos a 64" },
@@ -1044,35 +1044,298 @@ const UI = {
     if (!ronda.clasificados || ronda.clasificados.length === 0) {
       contenedor.appendChild(this.crearElemento("p", {
         clase: "campeonato-vacio",
-        texto: "La ronda de 64 se genera al terminar la repesca: 52 directos de clasificación + 11 directos de la preliminar + 1 ganador de la repesca.",
+        texto: "Round of 64 qualifiers are placed after the repechage: 52 group qualifiers + 11 preliminary winners + 1 repechage winner.",
+      }));
+    } else {
+      contenedor.appendChild(this.crearElemento("h2", {
+        clase: "campeonato-subtitulo",
+        texto: `ROUND OF 64 · ${ronda.clasificados.length} countries`,
+      }));
+
+      const secciones = [
+        { titulo: "52 GROUP QUALIFIERS", ids: ronda.directosClasificacion },
+        { titulo: "11 PRELIMINARY WINNERS", ids: ronda.directosPreliminar },
+        { titulo: "REPECHAGE WINNER", ids: [ronda.repescaGanador] },
+      ];
+
+      secciones.forEach(seccion => {
+        const bloque = this.crearElemento("section", { clase: "campeonato-ronda64__bloque" });
+        bloque.appendChild(this.crearElemento("h3", { clase: "campeonato-ronda64__titulo", texto: seccion.titulo }));
+        const grid = this.crearElemento("div", { clase: "campeonato-ronda64__grid" });
+        seccion.ids.filter(Boolean).forEach(id => {
+          grid.appendChild(this.crearPaisCampeonato(id, paisPorId, {
+            etiqueta: "QUALIFIED",
+            tipoEtiqueta: "ok",
+          }));
+        });
+        bloque.appendChild(grid);
+        contenedor.appendChild(bloque);
+      });
+    }
+  },
+
+  renderCampeonatoBracket(campeonato, contenedorId, paisPorId) {
+    const contenedor = this.obtenerElemento(contenedorId);
+    if (!contenedor) return;
+
+    const bracket = campeonato && campeonato.bracket;
+    if (!bracket || !Array.isArray(bracket.rondas)) {
+      contenedor.appendChild(this.crearElemento("p", {
+        clase: "campeonato-vacio",
+        texto: "The knockout bracket will appear here.",
       }));
       return;
     }
 
     contenedor.appendChild(this.crearElemento("h2", {
       clase: "campeonato-subtitulo",
-      texto: `ROUND OF 64 · ${ronda.clasificados.length} países únicos`,
+      texto: "KNOCKOUT BRACKET",
     }));
-
-    const secciones = [
-      { titulo: `52 directos de clasificación`, ids: ronda.directosClasificacion },
-      { titulo: `11 directos de la preliminar`, ids: ronda.directosPreliminar },
-      { titulo: `1 ganador de la repesca`, ids: [ronda.repescaGanador] },
-    ];
-
-    secciones.forEach(seccion => {
-      const bloque = this.crearElemento("section", { clase: "campeonato-ronda64__bloque" });
-      bloque.appendChild(this.crearElemento("h3", { clase: "campeonato-ronda64__titulo", texto: seccion.titulo }));
-      const grid = this.crearElemento("div", { clase: "campeonato-ronda64__grid" });
-      seccion.ids.filter(Boolean).forEach(id => {
-        grid.appendChild(this.crearPaisCampeonato(id, paisPorId, {
-          etiqueta: "QUALIFIED",
-          tipoEtiqueta: "ok",
-        }));
-      });
-      bloque.appendChild(grid);
-      contenedor.appendChild(bloque);
+    const arbol = this.crearElemento("div", {
+      clase: "campeonato-bracket",
+      atributos: { "aria-label": "Knockout bracket" },
     });
+
+    bracket.rondas.forEach(ronda => {
+      const columna = this.crearElemento("section", { clase: "campeonato-bracket__ronda" });
+      columna.appendChild(this.crearElemento("h3", {
+        clase: "campeonato-bracket__titulo",
+        texto: ronda.nombre,
+      }));
+
+      ronda.partidos.forEach(partido => {
+        const tarjeta = this.crearElemento("article", {
+          clase: "campeonato-bracket__partido",
+          atributos: { "data-partido-id": partido.id },
+        });
+        tarjeta.appendChild(this.crearElemento("h4", {
+          clase: "campeonato-bracket__partido-titulo",
+          texto: partido.id,
+        }));
+
+        ["a", "b"].forEach(lado => {
+          const id = partido[lado];
+          const ganador = partido.resultado &&
+            String(partido.resultado.ganador) === String(id);
+          const perdedor = partido.resultado &&
+            String(partido.resultado.perdedor) === String(id);
+          const fila = this.crearElemento("div", {
+            clase: `campeonato-bracket__lado${ganador ? " campeonato-bracket__lado--ganador" : ""}${perdedor ? " campeonato-bracket__lado--perdedor" : ""}`,
+          });
+          if (id) {
+            const ficha = this.crearPaisCampeonato(id, paisPorId, {
+              clase: "campeonato-bracket__pais",
+              etiqueta: ganador ? "WINNER" : perdedor ? "LOSER" : "",
+              tipoEtiqueta: ganador ? "ok" : perdedor ? "repesca" : "",
+            });
+            ficha.setAttribute("data-pais-id", String(id));
+            fila.appendChild(ficha);
+          } else {
+            fila.appendChild(this.crearElemento("span", {
+              clase: "campeonato-bracket__pendiente",
+              texto: "TBD",
+              atributos: { "data-pais-id": "" },
+            }));
+          }
+          tarjeta.appendChild(fila);
+        });
+        columna.appendChild(tarjeta);
+      });
+      arbol.appendChild(columna);
+    });
+    contenedor.appendChild(arbol);
+  },
+
+  mostrarPopupInsercionBracket(datos) {
+    if (!datos) return false;
+    const paises = Array.isArray(datos.paises) ? datos.paises : [];
+    const terceros = Array.isArray(datos.terceros) ? datos.terceros : [];
+    if (paises.length === 0 && terceros.length === 0) return false;
+    let dialog = document.getElementById("popup-insercion-bracket");
+    if (!dialog) {
+      dialog = this.crearElemento("dialog", {
+        clase: "bracket-popup",
+        atributos: {
+          id: "popup-insercion-bracket",
+          "aria-labelledby": "popup-insercion-bracket-titulo",
+        },
+      });
+      const contenido = this.crearElemento("div", { clase: "bracket-popup__contenido" });
+      contenido.appendChild(this.crearElemento("p", {
+        clase: "bracket-popup__eyebrow",
+        texto: "KNOCKOUT UPDATE",
+      }));
+      contenido.appendChild(this.crearElemento("h2", {
+        texto: "Added to bracket",
+        atributos: { id: "popup-insercion-bracket-titulo", tabindex: "-1" },
+      }));
+      contenido.appendChild(this.crearElemento("p", {
+        clase: "bracket-popup__resumen",
+        atributos: { id: "popup-insercion-bracket-resumen" },
+      }));
+      contenido.appendChild(this.crearElemento("ul", {
+        clase: "bracket-popup__lista",
+        atributos: { id: "popup-insercion-bracket-lista" },
+      }));
+      const cerrar = this.crearElemento("button", {
+        clase: "bracket-popup__cerrar",
+        texto: "Continue",
+        atributos: { type: "button" },
+      });
+      cerrar.addEventListener("click", () => dialog.close());
+      contenido.appendChild(cerrar);
+      dialog.appendChild(contenido);
+      document.body.appendChild(dialog);
+    }
+    if (typeof dialog.showModal !== "function") {
+      console.error("[UI] This browser cannot display the bracket dialog.");
+      return false;
+    }
+
+    const titulo = dialog.querySelector("#popup-insercion-bracket-titulo");
+    const resumen = dialog.querySelector("#popup-insercion-bracket-resumen");
+    const lista = dialog.querySelector("#popup-insercion-bracket-lista");
+    const contenido = dialog.querySelector(".bracket-popup__contenido");
+    const reducirMovimiento = window.matchMedia &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    titulo.textContent = "Added to bracket";
+    resumen.textContent = paises.length === 1
+      ? "A new country has claimed its place."
+      : `${paises.length} countries have claimed their places.`;
+    resumen.hidden = paises.length === 0;
+    lista.hidden = paises.length === 0;
+    lista.textContent = "";
+    const seccionAnterior = contenido.querySelector(".bracket-popup__seccion-eliminacion");
+    if (seccionAnterior) seccionAnterior.remove();
+
+    paises.forEach(pais => {
+      const item = this.crearElemento("li", { clase: "bracket-popup__item" });
+      const destino = pais.destino || {};
+      const ronda = destino.ronda || datos.ronda || "";
+      const partidoId = destino.partidoId || datos.partidoId || "";
+      const lado = destino.lado || datos.lado || "";
+      const rival = pais.rivalId && typeof datos.paisPorId === "function"
+        ? datos.paisPorId(pais.rivalId)
+        : null;
+      const rivalNombre = rival ? rival.name : "TBD";
+      const rivalImage = rival ? rival.image : "";
+      const partidoLabel = partidoId.replace(/^([A-Z0-9]+)-(\d+)$/, "$1 · Match $2");
+      item.appendChild(this.crearElemento("p", {
+        clase: "bracket-popup__destino",
+        texto: [ronda, partidoLabel, lado ? `SIDE ${lado}` : ""].filter(Boolean).join(" · "),
+      }));
+
+      const crearFichaPopup = (id, nombre, image, posicion, clase, animada) => {
+        const ficha = this.crearElemento("div", {
+          clase: `bracket-ficha ${clase}${animada && datos.esAnimado && !reducirMovimiento ? " bracket-ficha--animada" : ""}`,
+          atributos: { "data-pais-id": id ? String(id) : "" },
+        });
+        if (image) {
+          ficha.appendChild(this.crearElemento("img", {
+            atributos: { src: image, alt: "", loading: "lazy" },
+          }));
+        } else {
+          ficha.appendChild(this.crearElemento("span", {
+            clase: "bracket-ficha__bandera-fallback",
+            texto: String(nombre || id || "?").charAt(0).toUpperCase(),
+            atributos: { "aria-hidden": "true" },
+          }));
+        }
+        ficha.appendChild(this.crearElemento("span", {
+          clase: "bracket-ficha__nombre",
+          texto: nombre || String(id || "TBD"),
+        }));
+        ficha.appendChild(this.crearElemento("span", {
+          clase: "bracket-ficha__posicion",
+          texto: posicion,
+        }));
+        return ficha;
+      };
+
+      const par = this.crearElemento("div", { clase: "bracket-popup__par" });
+      const fichaInsertada = crearFichaPopup(
+        pais.id,
+        pais.nombre,
+        pais.image,
+        pais.posicion || "WINNER",
+        "bracket-ficha--insertada",
+        true
+      );
+      const fichaRival = crearFichaPopup(
+        rival && (rival.id || pais.rivalId),
+        rivalNombre,
+        rivalImage,
+        rival ? "RIVAL" : "TBD",
+        "bracket-ficha--rival",
+        false
+      );
+      const versus = this.crearElemento("span", {
+        clase: "bracket-popup__vs",
+        texto: "VS",
+      });
+      if (lado === "B") {
+        par.append(fichaRival, versus, fichaInsertada);
+      } else {
+        par.append(fichaInsertada, versus, fichaRival);
+      }
+      item.appendChild(par);
+      lista.appendChild(item);
+    });
+
+    if (terceros.length > 0) {
+      const seccionEliminacion = this.crearElemento("div", {
+        clase: "bracket-popup__seccion-eliminacion",
+      });
+      seccionEliminacion.appendChild(this.crearElemento("p", {
+        clase: "bracket-popup__eyebrow",
+        texto: "ELIMINATION ROUND",
+      }));
+      seccionEliminacion.appendChild(this.crearElemento("h2", {
+        texto: "Added to elimination round",
+        clase: "bracket-popup__titulo-eliminacion",
+      }));
+      const listaEliminacion = this.crearElemento("ul", {
+        clase: "bracket-popup__lista",
+        atributos: { id: "popup-insercion-bracket-lista-eliminacion" },
+      });
+      terceros.forEach(tercero => {
+        const item = this.crearElemento("li", { clase: "bracket-popup__item" });
+        const ficha = this.crearElemento("div", {
+          clase: `bracket-ficha bracket-ficha--tercero${datos.esAnimado && !reducirMovimiento ? " bracket-ficha--animada" : ""}`,
+          atributos: { "data-pais-id": String(tercero.id) },
+        });
+        if (tercero.image) {
+          ficha.appendChild(this.crearElemento("img", {
+            atributos: { src: tercero.image, alt: "", loading: "lazy" },
+          }));
+        } else {
+          ficha.appendChild(this.crearElemento("span", {
+            clase: "bracket-ficha__bandera-fallback",
+            texto: String(tercero.nombre || tercero.id).charAt(0).toUpperCase(),
+            atributos: { "aria-hidden": "true" },
+          }));
+        }
+        ficha.appendChild(this.crearElemento("span", {
+          clase: "bracket-ficha__nombre",
+          texto: tercero.nombre || String(tercero.id),
+        }));
+        ficha.appendChild(this.crearElemento("span", {
+          clase: "bracket-ficha__posicion",
+          texto: tercero.posicion || "3RD · ELIMINATION ROUND",
+        }));
+        item.appendChild(ficha);
+        listaEliminacion.appendChild(item);
+      });
+      seccionEliminacion.appendChild(listaEliminacion);
+      contenido.insertBefore(
+        seccionEliminacion,
+        dialog.querySelector(".bracket-popup__cerrar")
+      );
+    }
+
+    if (!dialog.open) dialog.showModal();
+    titulo.focus({ preventScroll: true });
+    return true;
   },
 
   // ---------- Historial ----------

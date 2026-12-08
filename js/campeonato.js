@@ -10,10 +10,7 @@
 
   const CONFIG = Object.freeze({
     GRUPOS: 13,
-    PAISES_POR_GRUPO: 15,
     BATALLAS_POR_GRUPO: 2,
-    PARTICIPANTES_BATALLA_1: 8,
-    PARTICIPANTES_BATALLA_2: 7,
     CLASIFICADOS_POR_BATALLA: 3,
     DIRECTOS_POR_BATALLA: 2,
     PRELIMINARES: 13,
@@ -474,14 +471,28 @@
     if (!Array.isArray(paises)) {
       throw new Error("La lista de países no es válida.");
     }
-    const ids = paises.map(pais => String(pais.id));
-    if (ids.length !== 195) {
-      throw new Error(`El campeonato necesita 195 países y se han recibido ${ids.length}.`);
+    if (paises.length < 2) {
+      throw new Error("La lista de países debe contener al menos 2 países.");
+    }
+    const ids = paises.map(pais =>
+      pais && pais.id != null ? String(pais.id).trim() : ""
+    );
+    if (ids.some(id => !id)) {
+      throw new Error("La lista de países contiene identificadores no válidos.");
     }
     if (new Set(ids).size !== ids.length) {
       throw new Error("La lista de países contiene identificadores duplicados.");
     }
     return ids;
+  }
+
+  function obtenerTamanosGrupos(totalPaises) {
+    const base = Math.floor(totalPaises / CONFIG.GRUPOS);
+    const resto = totalPaises % CONFIG.GRUPOS;
+    return Array.from(
+      { length: CONFIG.GRUPOS },
+      (_, indice) => base + (indice < resto ? 1 : 0)
+    );
   }
 
   function crearBatalla(grupoId, numero, participantes) {
@@ -499,19 +510,25 @@
 
   function crear(paises, opciones = {}) {
     const ids = validarListaPaises(paises);
+    const tamanosGrupos = obtenerTamanosGrupos(ids.length);
+    if (tamanosGrupos.some(tamano => tamano < 4)) {
+      throw new Error("Se necesitan al menos 4 países por grupo para disputar ambas batallas.");
+    }
     const semilla = Number.isFinite(opciones.semilla)
       ? (opciones.semilla >>> 0)
       : (Date.now() ^ Math.floor(Math.random() * 0xFFFFFFFF)) >>> 0;
     const random = crearAleatorio(semilla);
     const barajados = barajar(ids, random);
     const grupos = [];
+    let inicio = 0;
 
     for (let indiceGrupo = 0; indiceGrupo < CONFIG.GRUPOS; indiceGrupo += 1) {
-      const inicio = indiceGrupo * CONFIG.PAISES_POR_GRUPO;
-      const participantes = barajados.slice(inicio, inicio + CONFIG.PAISES_POR_GRUPO);
+      const participantes = barajados.slice(inicio, inicio + tamanosGrupos[indiceGrupo]);
+      inicio += tamanosGrupos[indiceGrupo];
       const orden = barajar(participantes, random);
-      const batalla1 = orden.slice(0, CONFIG.PARTICIPANTES_BATALLA_1);
-      const batalla2 = orden.slice(CONFIG.PARTICIPANTES_BATALLA_1);
+      const participantesBatalla1 = Math.ceil(orden.length / 2);
+      const batalla1 = orden.slice(0, participantesBatalla1);
+      const batalla2 = orden.slice(participantesBatalla1);
       grupos.push({
         id: indiceGrupo + 1,
         participantes,
@@ -524,6 +541,7 @@
 
     const campeonato = {
       version: 1,
+      totalPaises: ids.length,
       semilla,
       fase: FASES.CLASIFICACION,
       grupos,
@@ -644,6 +662,81 @@
       }
     }
 
+    return null;
+  }
+
+  function aplicarRivalidades(campeonato, parejas) {
+    if (!campeonato || !Array.isArray(parejas)) return 0;
+    let cambios = 0;
+
+    if (campeonato.fase === FASES.PRELIMINAR) {
+      const enfrentamientos = campeonato.preliminar.enfrentamientos;
+      parejas.forEach(pareja => {
+        if (!Array.isArray(pareja) || pareja.length !== 2) return;
+        const [paisA, paisB] = pareja.map(String);
+        const ubicacionA = encontrarPaisPreliminar(enfrentamientos, paisA);
+        const ubicacionB = encontrarPaisPreliminar(enfrentamientos, paisB);
+        if (
+          !ubicacionA ||
+          !ubicacionB ||
+          ubicacionA.enfrentamiento === ubicacionB.enfrentamiento
+        ) return;
+
+        const ladoRivalA = ubicacionA.lado === "paisA" ? "paisB" : "paisA";
+        const paisDesplazado = ubicacionA.enfrentamiento[ladoRivalA];
+        ubicacionA.enfrentamiento[ladoRivalA] = ubicacionB.enfrentamiento[ubicacionB.lado];
+        ubicacionB.enfrentamiento[ubicacionB.lado] = paisDesplazado;
+        cambios += 1;
+      });
+    } else if (campeonato.fase === FASES.RONDA_64 && campeonato.bracket) {
+      const ronda = campeonato.bracket.rondas.find(item =>
+        item.partidos.some(partido => partido.estado !== "completada")
+      );
+      if (!ronda) return 0;
+
+      parejas.forEach(pareja => {
+        if (!Array.isArray(pareja) || pareja.length !== 2) return;
+        const [paisA, paisB] = pareja.map(String);
+        const ubicacionA = encontrarPaisBracket(ronda.partidos, paisA);
+        const ubicacionB = encontrarPaisBracket(ronda.partidos, paisB);
+        if (!ubicacionA || !ubicacionB || ubicacionA.partido === ubicacionB.partido) return;
+
+        const ladoRivalA = ubicacionA.lado === "a" ? "b" : "a";
+        const fuenteRivalA = ladoRivalA === "a" ? "fuenteA" : "fuenteB";
+        const fuentePaisB = ubicacionB.lado === "a" ? "fuenteA" : "fuenteB";
+        const valorDesplazado = ubicacionA.partido[ladoRivalA];
+        const fuenteDesplazada = ubicacionA.partido[fuenteRivalA];
+
+        ubicacionA.partido[ladoRivalA] = ubicacionB.partido[ubicacionB.lado];
+        ubicacionA.partido[fuenteRivalA] = ubicacionB.partido[fuentePaisB];
+        ubicacionB.partido[ubicacionB.lado] = valorDesplazado;
+        ubicacionB.partido[fuentePaisB] = fuenteDesplazada;
+        cambios += 1;
+      });
+    }
+
+    return cambios;
+  }
+
+  function encontrarPaisPreliminar(enfrentamientos, id) {
+    for (const enfrentamiento of enfrentamientos) {
+      if (enfrentamiento.estado === "completada") continue;
+      if (String(enfrentamiento.paisA) === id) {
+        return { enfrentamiento, lado: "paisA" };
+      }
+      if (String(enfrentamiento.paisB) === id) {
+        return { enfrentamiento, lado: "paisB" };
+      }
+    }
+    return null;
+  }
+
+  function encontrarPaisBracket(partidos, id) {
+    for (const partido of partidos) {
+      if (partido.estado === "completada") continue;
+      if (String(partido.a) === id) return { partido, lado: "a" };
+      if (String(partido.b) === id) return { partido, lado: "b" };
+    }
     return null;
   }
 
@@ -781,6 +874,97 @@
     }
 
     avanzarFase(campeonato);
+    return campeonato;
+  }
+
+  function reabrirResultado(campeonato, descriptor) {
+    if (!campeonato || !descriptor) {
+      throw new Error("No hay un resultado que se pueda rehacer.");
+    }
+
+    if (descriptor.tipo === FASES.CLASIFICACION) {
+      let batalla = null;
+      for (const grupo of campeonato.grupos) {
+        batalla = grupo.batallas.find(item => item.id === descriptor.id) || null;
+        if (batalla) break;
+      }
+      if (!batalla || batalla.estado !== "completada") {
+        throw new Error(`No se puede reabrir la batalla ${descriptor.id}.`);
+      }
+      batalla.estado = "pendiente";
+      batalla.resultado = null;
+      batalla.semilla = null;
+      campeonato.preliminar = {
+        estado: "pendiente",
+        enfrentamientos: [],
+        ranking: [],
+        directos: [],
+        repesca: { estado: "pendiente", paisA: null, paisB: null, resultado: null },
+      };
+      campeonato.ronda64 = {
+        estado: "pendiente",
+        clasificados: [],
+        directosClasificacion: [],
+        directosPreliminar: [],
+        repescaGanador: null,
+      };
+      campeonato.bracket = crearBracket(campeonato);
+      campeonato.fase = FASES.CLASIFICACION;
+    } else if (descriptor.tipo === FASES.PRELIMINAR) {
+      const enfrentamiento = campeonato.preliminar.enfrentamientos.find(
+        item => item.id === descriptor.id
+      );
+      if (!enfrentamiento || enfrentamiento.estado !== "completada") {
+        throw new Error(`No se puede reabrir el enfrentamiento ${descriptor.id}.`);
+      }
+      enfrentamiento.estado = "pendiente";
+      enfrentamiento.resultado = null;
+      campeonato.preliminar.estado = "pendiente";
+      campeonato.preliminar.repesca = {
+        estado: "pendiente",
+        paisA: campeonato.preliminar.repesca.paisA,
+        paisB: campeonato.preliminar.repesca.paisB,
+        resultado: null,
+      };
+      campeonato.ronda64 = {
+        estado: "pendiente",
+        clasificados: [],
+        directosClasificacion: [],
+        directosPreliminar: [],
+        repescaGanador: null,
+      };
+      campeonato.bracket = crearBracket(campeonato);
+      campeonato.fase = FASES.PRELIMINAR;
+    } else if (descriptor.tipo === FASES.REPESCA) {
+      const repesca = campeonato.preliminar.repesca;
+      if (repesca.estado !== "completada") {
+        throw new Error("No se puede reabrir la repesca.");
+      }
+      repesca.estado = "pendiente";
+      repesca.resultado = null;
+      campeonato.ronda64 = {
+        estado: "pendiente",
+        clasificados: [],
+        directosClasificacion: [],
+        directosPreliminar: [],
+        repescaGanador: null,
+      };
+      campeonato.bracket = crearBracket(campeonato);
+      campeonato.fase = FASES.REPESCA;
+    } else if (descriptor.tipo === "bracket") {
+      const encontrado = buscarPartidoBracket(asegurarBracket(campeonato), descriptor.id);
+      if (!encontrado || encontrado.partido.estado !== "completada") {
+        throw new Error(`No se puede reabrir el partido ${descriptor.id}.`);
+      }
+      encontrado.partido.estado = "pendiente";
+      encontrado.partido.resultado = null;
+      encontrado.partido.semilla = null;
+      campeonato.fase = FASES.RONDA_64;
+      actualizarBracket(campeonato);
+    } else {
+      throw new Error(`Tipo de batalla desconocido: ${descriptor.tipo}`);
+    }
+
     return campeonato;
   }
 
@@ -973,19 +1157,31 @@
 
   function validar(campeonato, paises) {
     const errores = [];
-    const idsEsperados = new Set(paises.map(pais => String(pais.id)));
-
-    if (idsEsperados.size !== 195) {
-      errores.push(`El catálogo debe tener 195 países y tiene ${idsEsperados.size}.`);
+    if (!Array.isArray(paises)) {
+      return { ok: false, errores: ["El catálogo de países no es válido."], conteos: {} };
+    }
+    const idsCatalogo = paises.map(pais =>
+      pais && pais.id != null ? String(pais.id).trim() : ""
+    );
+    const idsEsperados = new Set(idsCatalogo);
+    if (idsCatalogo.some(id => !id) || idsEsperados.size !== paises.length) {
+      errores.push("El catálogo contiene identificadores no válidos o duplicados.");
     }
     if (!campeonato) {
       return { ok: false, errores: ["No hay estado de campeonato."], conteos: {} };
+    }
+    if (campeonato.totalPaises !== paises.length) {
+      errores.push(`El campeonato registra ${campeonato.totalPaises} países y el catálogo tiene ${paises.length}.`);
+    }
+    if (!Array.isArray(campeonato.grupos)) {
+      return { ok: false, errores: [...errores, "El campeonato no contiene grupos válidos."], conteos: {} };
     }
     if (campeonato.grupos.length !== CONFIG.GRUPOS) {
       errores.push(`Se esperaban 13 grupos y hay ${campeonato.grupos.length}.`);
     }
 
     const todos = [];
+    const tamanosGrupos = obtenerTamanosGrupos(paises.length);
     let batallasClasificacion = 0;
     let batallasCompletadas = 0;
     const directosClasificacion = [];
@@ -995,7 +1191,7 @@
       if (grupo.id !== indiceGrupo + 1) {
         errores.push(`El grupo ${indiceGrupo + 1} tiene un identificador inconsistente.`);
       }
-      if (grupo.participantes.length !== CONFIG.PAISES_POR_GRUPO) {
+      if (grupo.participantes.length !== tamanosGrupos[indiceGrupo]) {
         errores.push(`El grupo ${grupo.id} tiene ${grupo.participantes.length} países.`);
       }
       if (new Set(grupo.participantes).size !== grupo.participantes.length) {
@@ -1007,9 +1203,10 @@
       }
       grupo.batallas.forEach(batalla => {
         batallasClasificacion += 1;
+        const participantesBatalla1 = Math.ceil(grupo.participantes.length / 2);
         const esperado = batalla.numero === 1
-          ? CONFIG.PARTICIPANTES_BATALLA_1
-          : CONFIG.PARTICIPANTES_BATALLA_2;
+          ? participantesBatalla1
+          : Math.floor(grupo.participantes.length / 2);
         if (batalla.participantes.length !== esperado) {
           errores.push(`La batalla ${batalla.id} tiene ${batalla.participantes.length} países.`);
         }
@@ -1041,8 +1238,10 @@
     if (new Set(todos).size !== todos.length) {
       errores.push("Hay países repetidos entre grupos.");
     }
-    if (todos.length !== 195 || [...idsEsperados].some(id => !todos.includes(id))) {
-      errores.push("Los grupos no contienen exactamente los 195 países del catálogo.");
+    const idsEnGrupos = new Set(todos);
+    if (todos.length !== paises.length || idsEnGrupos.size !== idsEsperados.size
+      || [...idsEsperados].some(id => !idsEnGrupos.has(id))) {
+      errores.push("Los grupos no contienen exactamente los países del catálogo.");
     }
 
     if (batallasCompletadas === 26) {
@@ -1142,7 +1341,9 @@
     actualizarBracket,
     propagarPartidoBracket,
     obtenerSiguienteBatalla,
+    aplicarRivalidades,
     registrarResultado,
+    reabrirResultado,
     construirPreliminar,
     construirRepesca,
     construirRonda64,

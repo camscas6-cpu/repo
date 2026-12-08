@@ -15,6 +15,7 @@
   let activeRouletteController = null;
   let activeIntroController = null;
   let activeBattleToken = 0;
+  const EMPAREJAMIENTOS_RIVALES = [["es", "gb"], ["de", "fr"]];
 
   // ----------------------------------------------------------
   // Inicialización
@@ -36,6 +37,12 @@
 
     // La referencia compartida garantiza que los cambios del motor se guardan.
     estado.campeonato = campeonato;
+    if (!estado.configuracion || typeof estado.configuracion !== "object") {
+      estado.configuracion = {};
+    }
+    if (typeof estado.configuracion.emparejamientosRivales !== "boolean") {
+      estado.configuracion.emparejamientosRivales = false;
+    }
 
     configurarListeners();
     actualizarControlSonidos(window.Sonidos.activados());
@@ -58,6 +65,92 @@
   function nombrePais(id) {
     const pais = paisDe(id);
     return pais ? pais.name : String(id);
+  }
+
+  function obtenerIdsBracket(bracket) {
+    const ids = [];
+    if (!bracket || !Array.isArray(bracket.rondas)) return ids;
+    bracket.rondas.forEach(ronda => {
+      ronda.partidos.forEach(partido => {
+        if (partido.a) ids.push(String(partido.a));
+        if (partido.b) ids.push(String(partido.b));
+      });
+    });
+    return ids;
+  }
+
+  function buscarPartidoBracket(bracket, partidoId) {
+    if (!bracket || !Array.isArray(bracket.rondas)) return null;
+    for (const ronda of bracket.rondas) {
+      const partido = ronda.partidos.find(item => item.id === partidoId);
+      if (partido) return { ronda, partido };
+    }
+    return null;
+  }
+
+  function buscarUbicacionPaisBracket(bracket, id) {
+    if (!bracket || !Array.isArray(bracket.rondas)) return null;
+    for (const ronda of bracket.rondas) {
+      for (const partido of ronda.partidos) {
+        if (String(partido.a) === String(id)) {
+          return { ronda: ronda.nombre, partidoId: partido.id, lado: "A" };
+        }
+        if (String(partido.b) === String(id)) {
+          return { ronda: ronda.nombre, partidoId: partido.id, lado: "B" };
+        }
+      }
+    }
+    return null;
+  }
+
+  function obtenerDestinoBracket(bracket, destino) {
+    if (!destino) return null;
+    const encontrado = buscarPartidoBracket(bracket, destino.partidoId);
+    if (!encontrado) return null;
+    return {
+      ronda: encontrado.ronda.nombre,
+      partidoId: destino.partidoId,
+      lado: destino.lado === 0 ? "A" : "B",
+    };
+  }
+
+  function obtenerRivalBracket(bracket, partidoId, lado) {
+    if (!bracket || !Array.isArray(bracket.rondas)) return null;
+    const encontrado = buscarPartidoBracket(bracket, partidoId);
+    if (!encontrado) return null;
+    const partido = encontrado.partido;
+    const rivalLado = lado === "A" ? "b" : "a";
+    return String(partido[rivalLado] || "");
+  }
+
+  function crearFichaInsercionBracket(id, posicion, destino, rivalId = null) {
+    const pais = paisDe(id);
+    return {
+      id: String(id),
+      posicion,
+      nombre: pais ? pais.name : String(id),
+      image: pais ? pais.image : "",
+      destino,
+      rivalId: rivalId ? String(rivalId) : null,
+    };
+  }
+
+  function aplicarRivalidadesConfiguradas(guardar = true) {
+    if (
+      !estado.configuracion.emparejamientosRivales ||
+      activeBattleController ||
+      activeRouletteController ||
+      activeIntroController
+    ) return 0;
+
+    const cambios = window.Campeonato.aplicarRivalidades(
+      campeonato,
+      EMPAREJAMIENTOS_RIVALES
+    );
+    if (guardar && cambios > 0 && !Storage.guardar(estado)) {
+      console.error("[Campeonato] No se pudieron guardar los emparejamientos rivales.");
+    }
+    return cambios;
   }
 
   function participanteParaUI(id) {
@@ -163,21 +256,10 @@
   function iniciarSiguienteBatalla() {
     if (activeBattleController || activeRouletteController || activeIntroController) return;
 
+    aplicarRivalidadesConfiguradas();
     const descriptor = window.Campeonato.obtenerSiguienteBatalla(campeonato);
     if (!descriptor) {
       mostrarCampeonatoCompleto();
-      return;
-    }
-
-    // La intro con "Comenta tu pueblo" solo aparece una vez en toda la partida.
-    if (!estado.introVista) {
-      actualizarControlBatalla(true, "Presenting the championship");
-      const mostrada = mostrarIntro(() => {
-        estado.introVista = true;
-        Storage.guardar(estado);
-        lanzarBatalla(descriptor);
-      });
-      if (mostrada) window.Sonidos.reproducir("intro-episodio");
       return;
     }
 
@@ -327,6 +409,18 @@
     const esClasificacion = descriptor.tipo === "clasificacion";
     const etiquetaBatalla = etiquetaEpisodio(descriptor);
     const fecha = new Date().toISOString();
+    const idsBracketAntes = new Set(obtenerIdsBracket(campeonato.bracket));
+    const partidoBracketAntes = descriptor.tipo === "bracket"
+      ? buscarPartidoBracket(campeonato.bracket, descriptor.id)
+      : null;
+    const destinosBracketAntes = partidoBracketAntes
+      ? {
+          ganador: partidoBracketAntes.partido.destinoGanador,
+          perdedor: partidoBracketAntes.partido.destinoPerdedor,
+        }
+      : null;
+    let insercionesBracket = [];
+    let tercerosEliminacion = [];
     let batallaGuardada = null;
 
     try {
@@ -340,6 +434,33 @@
           semilla,
           motivoFinal: resultado.reason,
         });
+        aplicarRivalidadesConfiguradas(false);
+        insercionesBracket = clasificacion.slice(0, 2).map((id, indice) => {
+          const destino = buscarUbicacionPaisBracket(campeonato.bracket, id);
+          if (!destino) return null;
+          const rivalId = obtenerRivalBracket(campeonato.bracket, destino.partidoId, destino.lado);
+          return crearFichaInsercionBracket(
+            id,
+            indice === 0 ? "1ST · WINNER" : "2ND · RUNNER-UP",
+            destino,
+            rivalId
+          );
+        }).filter(Boolean);
+        if (Array.isArray(clasificacion) && clasificacion.length >= 3) {
+          const tercerId = String(clasificacion[2]);
+          const paisTercero = paisDe(tercerId);
+          tercerosEliminacion = [{
+            id: tercerId,
+            nombre: paisTercero ? paisTercero.name : tercerId,
+            image: paisTercero ? paisTercero.image : "",
+            posicion: "3RD · ELIMINATION ROUND",
+            destino: {
+              ronda: "PRELIMINARY ROUND",
+              partidoId: null,
+              lado: null,
+            },
+          }];
+        }
 
         batallaGuardada = {
           id: descriptor.id,
@@ -370,6 +491,50 @@
           semilla,
           motivoFinal: resultado.reason,
         });
+        aplicarRivalidadesConfiguradas(false);
+        if (descriptor.tipo === "bracket") {
+          const partidoActual = buscarPartidoBracket(campeonato.bracket, descriptor.id);
+          if (partidoActual && partidoActual.partido.resultado) {
+            const destinos = [
+              {
+                id: partidoActual.partido.resultado.ganador,
+                posicion: "WINNER",
+                destino: destinosBracketAntes && destinosBracketAntes.ganador,
+              },
+              {
+                id: partidoActual.partido.resultado.perdedor,
+                posicion: "LOSER",
+                destino: destinosBracketAntes && destinosBracketAntes.perdedor,
+              },
+            ];
+            insercionesBracket = destinos
+              .map(item => {
+                const destino = obtenerDestinoBracket(campeonato.bracket, item.destino);
+                if (!destino) return null;
+                const rivalId = obtenerRivalBracket(
+                  campeonato.bracket,
+                  destino.partidoId,
+                  destino.lado
+                );
+                return crearFichaInsercionBracket(item.id, item.posicion, destino, rivalId);
+              })
+              .filter(Boolean);
+          }
+        } else {
+          const idsNuevos = obtenerIdsBracket(campeonato.bracket)
+            .filter(id => !idsBracketAntes.has(id));
+          insercionesBracket = idsNuevos.map(id => {
+            const destino = buscarUbicacionPaisBracket(campeonato.bracket, id);
+            if (!destino) return null;
+            const rivalId = obtenerRivalBracket(campeonato.bracket, destino.partidoId, destino.lado);
+            return crearFichaInsercionBracket(
+              id,
+              descriptor.tipo === "repesca" ? "REPECHAGE WINNER" : "PRELIMINARY WINNER",
+              destino,
+              rivalId
+            );
+          }).filter(ficha => ficha && ficha.destino);
+        }
 
         const esRepesca = descriptor.tipo === "repesca";
         const esBracket = descriptor.tipo === "bracket";
@@ -406,6 +571,9 @@
       return;
     }
 
+    batallaGuardada.descriptorBatalla = Object.assign({}, descriptor, {
+      participantes: descriptor.participantes.map(String),
+    });
     estado.historial.push(batallaGuardada);
     estado.ultimaBatalla = batallaGuardada;
     estado.partidosTotales = (estado.partidosTotales || 0) + 1;
@@ -426,6 +594,21 @@
 
     window.Sonidos.reproducir("resultado");
     renderCampeonato();
+    if (insercionesBracket.length > 0 || tercerosEliminacion.length > 0) {
+      const primerDestino = insercionesBracket.length > 0
+        ? insercionesBracket[0].destino
+        : { ronda: "PRELIMINARY ROUND", partidoId: null, lado: null };
+      UI.mostrarPopupInsercionBracket({
+        tipoBatalla: descriptor.tipo,
+        ronda: primerDestino.ronda,
+        partidoId: primerDestino.partidoId,
+        lado: primerDestino.lado,
+        paises: insercionesBracket,
+        terceros: tercerosEliminacion,
+        paisPorId: id => paisDe(id),
+        esAnimado: true,
+      });
+    }
     renderHistorial();
     renderEstadisticas();
     actualizarControlBatalla(false);
@@ -493,6 +676,137 @@
     actualizarControlBatalla(false);
   }
 
+  function reconstruirDescriptorBatalla(batalla) {
+    if (
+      batalla.descriptorBatalla &&
+      Array.isArray(batalla.descriptorBatalla.participantes)
+    ) {
+      return Object.assign({}, batalla.descriptorBatalla, {
+        participantes: batalla.descriptorBatalla.participantes.map(String),
+      });
+    }
+
+    if (batalla.fase === "clasificacion") {
+      for (const grupo of campeonato.grupos) {
+        const partido = grupo.batallas.find(item => item.id === batalla.id);
+        if (partido) {
+          const completadas = campeonato.grupos.reduce(
+            (total, item) => total + item.batallas.filter(
+              candidata => candidata.estado === "completada"
+            ).length,
+            0
+          );
+          return {
+            tipo: "clasificacion",
+            id: partido.id,
+            grupoId: grupo.id,
+            numero: partido.numero,
+            participantes: partido.participantes.map(String),
+            completadas: Math.max(0, completadas - 1),
+            total: campeonato.grupos.reduce((total, item) => total + item.batallas.length, 0),
+          };
+        }
+      }
+    } else if (batalla.fase === "preliminar") {
+      const partido = campeonato.preliminar.enfrentamientos.find(
+        item => item.id === batalla.id
+      );
+      if (partido) {
+        return {
+          tipo: "preliminar",
+          id: partido.id,
+          participantes: [String(partido.paisA), String(partido.paisB)],
+          completadas: Math.max(
+            0,
+            campeonato.preliminar.enfrentamientos.filter(
+              item => item.estado === "completada"
+            ).length - 1
+          ),
+          total: campeonato.preliminar.enfrentamientos.length,
+        };
+      }
+    } else if (batalla.fase === "repesca") {
+      const repesca = campeonato.preliminar.repesca;
+      return {
+        tipo: "repesca",
+        id: "REP",
+        participantes: [String(repesca.paisA), String(repesca.paisB)],
+        completadas: 0,
+        total: 1,
+      };
+    } else if (batalla.fase === "bracket") {
+      const encontrado = buscarPartidoBracket(campeonato.bracket, batalla.id);
+      if (encontrado) {
+        return {
+          tipo: "bracket",
+          fase: window.Campeonato.FASES.RONDA_64,
+          id: encontrado.partido.id,
+          ronda: encontrado.ronda.id,
+          rondaNombre: encontrado.ronda.nombre,
+          participantes: batalla.participantes.map(String),
+          completadas: Math.max(
+            0,
+            encontrado.ronda.partidos.filter(item => item.estado === "completada").length - 1
+          ),
+          total: encontrado.ronda.partidos.length,
+        };
+      }
+    }
+
+    return null;
+  }
+
+  function rehacerUltimaBatalla() {
+    const batalla = estado.ultimaBatalla;
+    if (
+      !batalla ||
+      activeBattleController ||
+      activeRouletteController ||
+      activeIntroController
+    ) return;
+    if (!window.confirm("¿Rehacer la última batalla y sustituir su resultado oficial?")) return;
+
+    const indiceUltima = estado.historial.length - 1;
+    const registro = estado.historial[indiceUltima];
+    if (!registro || registro.id !== batalla.id || registro.fase !== batalla.fase) {
+      UI.mostrarEstado("No se pudo identificar el último resultado oficial.", "error");
+      return;
+    }
+    const descriptor = reconstruirDescriptorBatalla(batalla);
+    if (!descriptor) {
+      UI.mostrarEstado("No se pudo reconstruir el último enfrentamiento.", "error");
+      return;
+    }
+
+    const estadoAnterior = JSON.stringify(estado);
+    try {
+      window.Campeonato.reabrirResultado(campeonato, descriptor);
+      descriptor.revancha = true;
+      estado.historial.pop();
+      estado.ultimaBatalla = null;
+      estado.partidosTotales = Math.max(0, (Number(estado.partidosTotales) || 0) - 1);
+      estado.pantallaBatallaLimpiada = true;
+      batallaActual = null;
+      if (!Storage.guardar(estado)) {
+        throw new Error("No se pudo guardar el campeonato para rehacer la batalla.");
+      }
+    } catch (error) {
+      console.error("[Batalla] No se pudo rehacer el último resultado:", error);
+      estado = JSON.parse(estadoAnterior);
+      campeonato = estado.campeonato;
+      batallaActual = estado.ultimaBatalla;
+      renderTodo();
+      restaurarBatallaGuardada(estado.ultimaBatalla);
+      UI.mostrarEstado(error.message || "No se pudo rehacer la última batalla.", "error");
+      return;
+    }
+
+    UI.mostrarSeccion("batalla");
+    pantallaLimpia();
+    lanzarBatalla(descriptor);
+    renderTodo();
+  }
+
   function generarSemilla() {
     if (window.crypto && typeof window.crypto.getRandomValues === "function") {
       const semilla = new Uint32Array(1);
@@ -528,16 +842,51 @@
   // ----------------------------------------------------------
   // Intro inicial
   // ----------------------------------------------------------
-  function mostrarIntro(onComplete) {
+  function mostrarIntro(descriptor, onComplete) {
     const overlay = document.getElementById("episodio-intro");
     const emblema = overlay && overlay.querySelector(".episodio-intro__emblema");
     const contenido = overlay && overlay.querySelector(".episodio-intro__contenido");
+    const numero = overlay && overlay.querySelector("#episodio-intro-numero");
+    const fase = overlay && overlay.querySelector("#episodio-intro-fase");
+    const enfrentamiento = overlay && overlay.querySelector("#episodio-intro-enfrentamiento");
 
-    if (!overlay || !emblema || !contenido) {
-      console.error("[Intro] No se encontró el elemento del emblema.");
+    if (!overlay || !emblema || !contenido || !numero || !fase || !enfrentamiento) {
+      console.error("[Intro] No se encontraron los elementos del episodio.");
       onComplete();
       return false;
     }
+
+    const numeroEpisodio = (Number(estado.partidosTotales) || 0) + 1;
+    const etiquetaFase = descriptor.tipo === "clasificacion"
+      ? `GROUP ${window.Campeonato.letraGrupo(descriptor.grupoId)}`
+      : descriptor.tipo === "bracket"
+        ? descriptor.rondaNombre
+        : descriptor.tipo === "repesca"
+          ? "REPECHAGE"
+          : "PRELIMINARY ROUND";
+    numero.textContent = `EPISODE ${numeroEpisodio}`;
+    fase.textContent = `${etiquetaFase}${descriptor.revancha ? " · REMATCH" : ""}`;
+    enfrentamiento.textContent = "";
+    const participantes = descriptor.participantes.map(participanteParaUI);
+    participantes.forEach((participante, indice) => {
+      if (indice > 0 && participantes.length === 2) {
+        enfrentamiento.appendChild(UI.crearElemento("span", {
+          clase: "episodio-intro__vs",
+          texto: "VS",
+          atributos: { "aria-hidden": "true" },
+        }));
+      }
+      const ficha = UI.crearElemento("span", {
+        clase: "episodio-intro__participante",
+      });
+      if (participante.image) {
+        ficha.appendChild(UI.crearElemento("img", {
+          atributos: { src: participante.image, alt: "", loading: "eager" },
+        }));
+      }
+      ficha.appendChild(UI.crearElemento("span", { texto: participante.name }));
+      enfrentamiento.appendChild(ficha);
+    });
 
     let finalizado = false;
     let temporizador = null;
@@ -576,9 +925,12 @@
     const iniciarAnimacion = () => {
       if (finalizado) return;
       if (temporizador !== null) clearTimeout(temporizador);
-      overlay.setAttribute("aria-label", "KING OF THE WORLD");
+      overlay.setAttribute(
+        "aria-label",
+        `${numero.textContent}, ${fase.textContent}: ${participantes.map(item => item.name).join(" versus ")}`
+      );
       overlay.setAttribute("aria-hidden", "false");
-      overlay.classList.remove("episodio-intro--batalla");
+      overlay.classList.add("episodio-intro--batalla");
       overlay.classList.add("visible");
 
       const duracionTexto = window.getComputedStyle(contenido).animationDuration.split(",")[0].trim();
@@ -627,12 +979,14 @@
   }
 
   function renderCampeonato() {
+    aplicarRivalidadesConfiguradas();
     const obtenerPais = id => paisDe(id);
     UI.renderCampeonatoResumen(campeonato, "campeonato-resumen");
     UI.renderCampeonatoGrupos(campeonato, "campeonato-grupos", obtenerPais);
     UI.renderCampeonatoPreliminar(campeonato, "campeonato-preliminar", obtenerPais);
     UI.renderCampeonatoRepesca(campeonato, "campeonato-repesca", obtenerPais);
     UI.renderCampeonatoRonda64(campeonato, "campeonato-ronda64", obtenerPais);
+    UI.renderCampeonatoBracket(campeonato, "campeonato-ronda64", obtenerPais);
   }
 
   function renderMunicipios() {
@@ -675,6 +1029,15 @@
       resumenElemento.textContent =
         `${paises.length} países · ${resumen.grupos} grupos · ` +
         `${resumen.batallasClasificacionCompletadas}/${resumen.batallasClasificacion} batallas de clasificación.`;
+    }
+    const rivalidades = document.getElementById("opcion-emparejamientos-rivales");
+    if (rivalidades) {
+      rivalidades.checked = Boolean(estado.configuracion.emparejamientosRivales);
+    }
+    const rehacer = document.getElementById("btn-rehacer-ultima-batalla");
+    if (rehacer) {
+      rehacer.disabled = !estado.ultimaBatalla ||
+        Boolean(activeBattleController || activeRouletteController || activeIntroController);
     }
   }
 
@@ -744,6 +1107,33 @@
       btnSonidos.addEventListener("click", () => {
         actualizarControlSonidos(window.Sonidos.alternar());
       });
+    }
+
+    const opcionRivalidades = document.getElementById("opcion-emparejamientos-rivales");
+    if (opcionRivalidades) {
+      opcionRivalidades.addEventListener("change", () => {
+        const anterior = Boolean(estado.configuracion.emparejamientosRivales);
+        estado.configuracion.emparejamientosRivales = opcionRivalidades.checked;
+        if (!Storage.guardar(estado)) {
+          estado.configuracion.emparejamientosRivales = anterior;
+          opcionRivalidades.checked = anterior;
+          UI.mostrarEstado("No se pudo guardar la opción de emparejamientos.", "error");
+          return;
+        }
+        aplicarRivalidadesConfiguradas();
+        renderCampeonato();
+        UI.mostrarEstado(
+          opcionRivalidades.checked
+            ? "Emparejamientos rivales activados para las plazas compatibles."
+            : "Emparejamientos rivales desactivados.",
+          "ok"
+        );
+      });
+    }
+
+    const btnRehacerUltimaBatalla = document.getElementById("btn-rehacer-ultima-batalla");
+    if (btnRehacerUltimaBatalla) {
+      btnRehacerUltimaBatalla.addEventListener("click", rehacerUltimaBatalla);
     }
 
     // Botón ▶: disputa la siguiente batalla del campeonato

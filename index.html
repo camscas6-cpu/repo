@@ -11,6 +11,9 @@
   <meta name="apple-mobile-web-app-title" content="España en Guerra" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <link rel="manifest" href="manifest.json" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400..900&family=Rajdhani:wght@400;500;600;700&family=Space+Grotesk:wght@300..700&display=swap" rel="stylesheet" />
   <link rel="preload" href="assets/pueblos-league.png" as="image" />
   <link rel="icon" href="icons/icon-192.png" type="image/png" />
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
@@ -160,7 +163,7 @@
       <div class="config-panel">
         <div class="config-grupo">
           <h3>Datos del campeonato</h3>
-          <p class="config-nota">El campeonato guarda los 195 países, los 13 grupos, las 26 batallas de clasificación, la preliminar, la repesca y la ronda de 64. Importar sustituye la partida actual.</p>
+          <p class="config-nota">El campeonato guarda los 194 países, los 13 grupos, las 26 batallas de clasificación, la preliminar, la repesca y la ronda de 64. Importar sustituye la partida actual.</p>
           <button class="btn-config" id="btn-exportar">Exportar partida (JSON)</button>
           <button class="btn-config" id="btn-importar">Importar partida (JSON)</button>
           <input type="file" id="input-importar" style="display:none;" accept=".json" />
@@ -168,7 +171,20 @@
         </div>
         <div class="config-grupo">
           <h3>Estado del campeonato</h3>
-          <p class="config-nota" id="resumen-municipios">195 países · 13 grupos · 0/26 batallas de clasificación.</p>
+          <p class="config-nota" id="resumen-municipios">194 países · 13 grupos · 0/26 batallas de clasificación.</p>
+        </div>
+        <div class="config-grupo">
+          <h3>Emparejamientos rivales</h3>
+          <p class="config-nota">España–Reino Unido y Alemania–Francia. Solo se aplican si ambos países están disponibles en una fase pendiente.</p>
+          <label class="config-check" for="opcion-emparejamientos-rivales">
+            <input id="opcion-emparejamientos-rivales" type="checkbox" />
+            Forzar duelos temáticos cuando haya plazas compatibles
+          </label>
+        </div>
+        <div class="config-grupo">
+          <h3>Rehacer última batalla</h3>
+          <p class="config-nota">Repite el último combate con los mismos países y sustituye su resultado oficial.</p>
+          <button class="btn-config" id="btn-rehacer-ultima-batalla" type="button">Rehacer último combate</button>
         </div>
         <div class="config-grupo">
           <h3>Créditos de imágenes</h3>
@@ -182,7 +198,7 @@
         </div>
         <div class="config-grupo">
           <h3>Sonido</h3>
-          <p class="config-nota">Efectos para la intro de episodio, botones, impactos, curaciones y resultados.</p>
+          <p class="config-nota">Efectos para botones, impactos, curaciones y resultados.</p>
           <button class="btn-config" id="btn-sonidos" type="button" aria-pressed="true">Desactivar efectos de sonido</button>
         </div>
         <div class="estado-config" id="estado-config"></div>
@@ -198,6 +214,9 @@
       aria-label="Episode intro"
     >
       <div class="episodio-intro__contenido">
+        <p class="episodio-intro__numero" id="episodio-intro-numero"></p>
+        <h2 class="episodio-intro__fase" id="episodio-intro-fase"></h2>
+        <div class="episodio-intro__enfrentamiento" id="episodio-intro-enfrentamiento"></div>
         <div class="episodio-intro__emblema-marco">
           <img class="episodio-intro__emblema" src="assets/pueblos-league.png" alt="" />
         </div>

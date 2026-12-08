@@ -2,9 +2,8 @@
 // ESPAÑA EN GUERRA — Persistencia del campeonato (LocalStorage)
 // ============================================================
 
-const STORAGE_KEY = "espanaenguerra_v5";
-const VERSION = 5;
-const TOTAL_PAISES = 195;
+const STORAGE_KEY = "espanaenguerra_v6";
+const VERSION = 6;
 
 function esObjeto(valor) {
   return Boolean(valor) && typeof valor === "object" && !Array.isArray(valor);
@@ -17,14 +16,21 @@ function validarEstructuraCampeonato(campeonato) {
   if (!Array.isArray(campeonato.grupos) || campeonato.grupos.length !== 13) {
     throw new Error("El campeonato debe tener 13 grupos.");
   }
+  const totalPaises = campeonato.totalPaises;
+  if (!Number.isSafeInteger(totalPaises) || totalPaises < 52) {
+    throw new Error("El campeonato debe registrar al menos 52 países.");
+  }
+  const base = Math.floor(totalPaises / campeonato.grupos.length);
+  const resto = totalPaises % campeonato.grupos.length;
 
   const ids = new Set();
   campeonato.grupos.forEach((grupo, indiceGrupo) => {
     if (!esObjeto(grupo) || !Array.isArray(grupo.participantes)) {
       throw new Error(`El grupo ${indiceGrupo + 1} no es válido.`);
     }
-    if (grupo.participantes.length !== 15) {
-      throw new Error(`El grupo ${indiceGrupo + 1} debe tener 15 países.`);
+    const paisesEsperados = base + (indiceGrupo < resto ? 1 : 0);
+    if (grupo.participantes.length !== paisesEsperados) {
+      throw new Error(`El grupo ${indiceGrupo + 1} debe tener ${paisesEsperados} países.`);
     }
     grupo.participantes.forEach(id => {
       const clave = String(id);
@@ -40,7 +46,9 @@ function validarEstructuraCampeonato(campeonato) {
       if (!esObjeto(batalla) || !Array.isArray(batalla.participantes)) {
         throw new Error(`La batalla ${indiceBatalla + 1} del grupo ${indiceGrupo + 1} no es válida.`);
       }
-      const esperados = indiceBatalla === 0 ? 8 : 7;
+      const esperados = indiceBatalla === 0
+        ? Math.ceil(grupo.participantes.length / 2)
+        : Math.floor(grupo.participantes.length / 2);
       if (batalla.participantes.length !== esperados) {
         throw new Error(`La batalla ${batalla.id || indiceBatalla + 1} debe tener ${esperados} países.`);
       }
@@ -51,8 +59,8 @@ function validarEstructuraCampeonato(campeonato) {
     });
   });
 
-  if (ids.size !== TOTAL_PAISES) {
-    throw new Error(`El campeonato debe contener ${TOTAL_PAISES} países y contiene ${ids.size}.`);
+  if (ids.size !== totalPaises) {
+    throw new Error(`El campeonato debe contener ${totalPaises} países y contiene ${ids.size}.`);
   }
   if (!esObjeto(campeonato.preliminar) || !Array.isArray(campeonato.preliminar.enfrentamientos)) {
     throw new Error("La fase preliminar del campeonato no es válida.");
@@ -75,6 +83,7 @@ function estadoInicial(campeonato) {
     introVista: false,
     configuracion: {
       evitarRepetidosConsecutivos: true,
+      emparejamientosRivales: false,
     },
     creado: new Date().toISOString(),
   };
@@ -111,6 +120,9 @@ function prepararPartidaImportada(estado) {
   if (typeof estado.configuracion.evitarRepetidosConsecutivos !== "boolean") {
     estado.configuracion.evitarRepetidosConsecutivos = true;
   }
+  if (typeof estado.configuracion.emparejamientosRivales !== "boolean") {
+    estado.configuracion.emparejamientosRivales = false;
+  }
   if (typeof estado.pantallaBatallaLimpiada !== "boolean") {
     estado.pantallaBatallaLimpiada = false;
   }
@@ -134,6 +146,10 @@ const Storage = {
       if (!esObjeto(estado) || estado.version !== VERSION) return null;
       validarEstructuraCampeonato(estado.campeonato);
       if (!Array.isArray(estado.historial)) return null;
+      if (!esObjeto(estado.configuracion)) estado.configuracion = {};
+      if (typeof estado.configuracion.emparejamientosRivales !== "boolean") {
+        estado.configuracion.emparejamientosRivales = false;
+      }
       return estado;
     } catch (error) {
       console.warn("[Storage] Error al leer LocalStorage:", error);

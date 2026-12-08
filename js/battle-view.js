@@ -116,7 +116,7 @@
       const fillWidth = `${hp}%`;
       const hpTexto = String(Math.ceil(hp));
       const ariaValueText = `${hpTexto} of 100 health points`;
-      const vidaBaja = hp <= 30;
+      const vidaBaja = hp < 30;
       if (fill.style.width !== fillWidth) fill.style.width = fillWidth;
       if (fill.classList.contains("vida-baja") !== vidaBaja) fill.classList.toggle("vida-baja", vidaBaja);
       if (track.getAttribute("aria-valuenow") !== hpTexto) track.setAttribute("aria-valuenow", hpTexto);
@@ -224,7 +224,7 @@
       if (vida && vida.textContent !== texto) vida.textContent = texto;
       if (relleno) {
         relleno.style.width = `${hp}%`;
-        relleno.classList.toggle("vida-baja", hp <= 30);
+        relleno.classList.toggle("vida-baja", hp < 30);
       }
       fila.classList.toggle("eliminado", !body.alive && !state.ended);
       fila.classList.toggle("vivo", body.alive);
@@ -587,11 +587,30 @@
     for (let index = effects.length - 1; index >= 0; index -= 1) {
       const effect = effects[index];
       effect.age += delta;
-      if (effect.age > 0.55) {
+      const duration = effect.type === "elimination" ? 0.9 : 0.55;
+      if (effect.age > duration) {
         effects.splice(index, 1);
         continue;
       }
-      const progress = effect.age / 0.55;
+      const progress = effect.age / duration;
+      if (effect.type === "elimination") {
+        context.globalAlpha = 1 - progress;
+        effect.particles.forEach(particle => {
+          const distance = particle.speed * progress;
+          context.fillStyle = particle.color;
+          context.beginPath();
+          context.arc(
+            effect.x + Math.cos(particle.angle) * distance,
+            effect.y + Math.sin(particle.angle) * distance,
+            Math.max(0.7, particle.radius * (1 - progress)),
+            0,
+            Math.PI * 2
+          );
+          context.fill();
+        });
+        context.globalAlpha = 1;
+        continue;
+      }
       context.globalAlpha = 1 - progress;
       context.strokeStyle = HIT_FLASH_COLORS[effect.type] || "#FF8A3D";
       context.lineWidth = 2 + (1 - progress) * 3;
@@ -635,7 +654,7 @@
       context.drawImage(image, -width / 2, -height / 2, width, height);
     } else {
       context.fillStyle = "#F5F5F5";
-      context.font = `900 ${body.radius}px sans-serif`;
+      context.font = `700 ${body.radius}px "Rajdhani", sans-serif`;
       context.textAlign = "center";
       context.textBaseline = "middle";
       context.fillText((participant && participant.name || side).charAt(0).toUpperCase(), 0, 1);
@@ -657,25 +676,26 @@
 
   function drawHealthRing(body) {
     const hp = Math.max(0, Math.min(100, body.hp));
-    const radius = body.radius - 3.5;
+    const radius = body.radius + 3;
     const startAngle = -Math.PI / 2;
     context.save();
-    context.lineWidth = 6.5;
+    context.lineWidth = 4;
     context.lineCap = "round";
-    context.strokeStyle = "rgba(255, 255, 255, 0.22)";
+    context.strokeStyle = "rgba(255, 255, 255, 0.3)";
     context.beginPath();
     context.arc(0, 0, radius, 0, Math.PI * 2);
     context.stroke();
 
     if (hp > 0) {
-      const color = hp > 60 ? "#35C77A" : hp > 30 ? "#D4AF37" : "#E05252";
+      const color = hp > 60 ? "#35C77A" : hp >= 30 ? "#F0D67A" : "#E05252";
       context.strokeStyle = color;
       context.shadowColor = color;
-      context.shadowBlur = shadowBlur(8);
+      context.shadowBlur = shadowBlur(hp < 30 ? 13 : 9);
       context.beginPath();
       context.arc(0, 0, radius, startAngle, startAngle + Math.PI * 2 * hp / 100);
       context.stroke();
     }
+    context.shadowBlur = 0;
     context.restore();
   }
 
@@ -886,6 +906,7 @@
     lastEventText = "";
     effects.length = 0;
     const speed = Number.isFinite(options.speed) && options.speed > 0 ? options.speed : 1;
+    const aliveBefore = simulation.state.bodies.map(body => body.alive);
     const previousBodyStates = simulation.state.bodies.map(body => ({
       x: body.x,
       y: body.y,
@@ -981,6 +1002,24 @@
             const events = simulation.step();
             accumulator -= BattleSimulation.STEP;
             steps += 1;
+            simulation.state.bodies.forEach(body => {
+              if (aliveBefore[body.index] && !body.alive) {
+                const particles = Array.from({ length: 20 }, (_, index) => ({
+                  angle: (index * Math.PI * 2) / 20 + (index % 3 - 1) * 0.06,
+                  speed: 58 + (index % 5) * 19,
+                  radius: 2 + (index % 3),
+                  color: index % 3 === 0 ? "#FFE99A" : index % 3 === 1 ? "#FF8A3D" : "#E05252",
+                }));
+                effects.push({
+                  x: body.x,
+                  y: body.y,
+                  type: "elimination",
+                  age: 0,
+                  particles,
+                });
+              }
+              aliveBefore[body.index] = body.alive;
+            });
             for (const event of events) {
               const text = describeEvent(event, participants);
               setEventText(text);

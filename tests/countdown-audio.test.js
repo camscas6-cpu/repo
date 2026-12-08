@@ -56,10 +56,12 @@ function loadSounds(enabled = true) {
   return { frequencies, sonidos: context.window.Sonidos };
 }
 
-test("countdown sound rises through the numbers and resolves with a final chord", () => {
+test("countdown plays the three ascending tones and the final start chord", () => {
   const { frequencies, sonidos } = loadSounds();
 
-  for (let step = 0; step < 4; step += 1) sonidos.reproducirCuentaAtras(step);
+  for (let paso = 0; paso <= 3; paso += 1) {
+    sonidos.reproducirCuentaAtras(paso);
+  }
 
   assert.deepEqual(frequencies, [523.25, 659.25, 783.99, 1046.5, 1318.51]);
 });
@@ -67,7 +69,9 @@ test("countdown sound rises through the numbers and resolves with a final chord"
 test("countdown sound respects the disabled sound preference", () => {
   const { frequencies, sonidos } = loadSounds(false);
 
-  for (let step = 0; step < 4; step += 1) sonidos.reproducirCuentaAtras(step);
+  for (let paso = 0; paso <= 3; paso += 1) {
+    sonidos.reproducirCuentaAtras(paso);
+  }
 
   assert.deepEqual(frequencies, []);
 });
