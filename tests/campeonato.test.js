@@ -46,11 +46,11 @@ function cargarStorage(almacenInicial = null, clave = "espanaenguerra_v5") {
   return { context, localStorage };
 }
 
-function jugarCampeonato(context, campeonato, semillaBase = 1000) {
+function jugarCampeonato(context, campeonato, semillaBase = 1000, limite = 200) {
   const Campeonato = context.Campeonato;
   let combates = 0;
 
-  while (combates < 200) {
+  while (combates < limite) {
     const descriptor = Campeonato.obtenerSiguienteBatalla(campeonato);
     if (!descriptor) break;
 
@@ -129,7 +129,7 @@ test("un campeonato completo produce 52 + 26 → 13 → 11 + 1 = 64 únicos", ()
   const paises = context.window.PAISES_MUESTRA;
   const campeonato = Campeonato.crear(paises, { semilla: 2026 });
 
-  const combates = jugarCampeonato(context, campeonato);
+  const combates = jugarCampeonato(context, campeonato, 1000, 40);
   assert.equal(combates, 40);
   assert.equal(campeonato.fase, Campeonato.FASES.RONDA_64);
 
@@ -199,6 +199,57 @@ test("un campeonato completo produce 52 + 26 → 13 → 11 + 1 = 64 únicos", ()
     assert.ok(eliminadosClasificacion.has(enfrentamiento.paisA));
     assert.ok(eliminadosClasificacion.has(enfrentamiento.paisB));
   }
+});
+
+test("el bracket se crea, se llena y propaga resultados hasta definir campeón", () => {
+  const context = crearContexto();
+  const Campeonato = context.Campeonato;
+  const campeonato = Campeonato.crear(context.window.PAISES_MUESTRA, { semilla: 2027 });
+
+  assert.ok(campeonato.bracket);
+  assert.equal(jugarCampeonato(context, campeonato, 3000, 40), 40);
+  assert.equal(campeonato.fase, Campeonato.FASES.RONDA_64);
+
+  const bracket = campeonato.bracket;
+  const ronda64 = bracket.rondas.find(ronda => ronda.id === "r64");
+  assert.equal(ronda64.partidos.length, 32);
+  assert.ok(ronda64.partidos.every(partido => partido.a && partido.b));
+  assert.equal(bracket.clasificados.length, 64);
+
+  const descriptor = Campeonato.obtenerSiguienteBatalla(campeonato);
+  assert.equal(descriptor.tipo, "bracket");
+  assert.equal(descriptor.ronda, "r64");
+  const [ganador, perdedor] = descriptor.participantes;
+  Campeonato.registrarResultado(campeonato, descriptor, {
+    ganador,
+    perdedor,
+    duracion: 10,
+    semilla: 4000,
+  });
+
+  const primerPartido = ronda64.partidos[0];
+  const destino = primerPartido.destinoGanador;
+  const siguienteRonda = bracket.rondas.find(ronda => ronda.id === "r32");
+  const partidoDestino = siguienteRonda.partidos.find(
+    partido => partido.id === destino.partidoId
+  );
+  assert.equal(partidoDestino[destino.lado === 0 ? "a" : "b"], ganador);
+
+  assert.equal(jugarCampeonato(context, campeonato, 5000), 63);
+  assert.equal(campeonato.fase, Campeonato.FASES.FINALIZADO);
+  assert.equal(bracket.estado, "completado");
+  assert.ok(bracket.campeon);
+  const semifinales = bracket.rondas.find(ronda => ronda.id === "sf").partidos;
+  const tercerPuesto = bracket.rondas.find(ronda => ronda.id === "third").partidos[0];
+  const final = bracket.rondas.find(ronda => ronda.id === "final").partidos[0];
+  assert.equal(tercerPuesto.a, semifinales[0].resultado.perdedor);
+  assert.equal(tercerPuesto.b, semifinales[1].resultado.perdedor);
+  assert.equal(bracket.campeon, final.resultado.ganador);
+  assert.equal(bracket.tercero, tercerPuesto.resultado.ganador);
+  assert.equal(Campeonato.obtenerSiguienteBatalla(campeonato), null);
+  assert.ok(bracket.rondas.every(ronda =>
+    ronda.partidos.every(partido => partido.estado === "completada")
+  ));
 });
 
 test("el ranking preliminar ordena por tiempo y manda los 2 más lentos a la repesca", () => {

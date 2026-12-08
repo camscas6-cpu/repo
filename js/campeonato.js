@@ -2,7 +2,7 @@
 // ESPAÑA EN GUERRA — Motor del campeonato KING OF THE WORLD
 // ============================================================
 // Fases: clasificación (13 grupos × 2 batallas), preliminar (13 duelos),
-// repesca (1 duelo) y ronda de 64.
+// repesca (1 duelo) y eliminatorias.
 // Las funciones son puras: reciben y devuelven el estado del campeonato.
 
 (function (global) {
@@ -522,7 +522,7 @@
       });
     }
 
-    return {
+    const campeonato = {
       version: 1,
       semilla,
       fase: FASES.CLASIFICACION,
@@ -548,6 +548,8 @@
       },
       batallaActual: null,
     };
+    asegurarBracket(campeonato);
+    return campeonato;
   }
 
   function totalBatallasClasificacion(campeonato) {
@@ -619,6 +621,27 @@
         completadas: 0,
         total: 1,
       };
+    }
+
+    if (campeonato.fase === FASES.RONDA_64) {
+      const bracket = asegurarBracket(campeonato);
+      for (const ronda of bracket.rondas) {
+        const pendientes = ronda.partidos.filter(partido => partido.estado !== "completada");
+        if (pendientes.length === 0) continue;
+
+        const partido = pendientes.find(item => item.a && item.b);
+        if (!partido) return null;
+        return {
+          tipo: "bracket",
+          fase: FASES.RONDA_64,
+          id: partido.id,
+          ronda: ronda.id,
+          rondaNombre: ronda.nombre,
+          participantes: [String(partido.a), String(partido.b)],
+          completadas: ronda.partidos.filter(item => item.estado === "completada").length,
+          total: ronda.partidos.length,
+        };
+      }
     }
 
     return null;
@@ -717,6 +740,42 @@
         semilla: resultado.semilla != null ? Number(resultado.semilla) : null,
         motivoFinal: resultado.motivoFinal || "elimination",
       };
+    } else if (descriptor.tipo === "bracket") {
+      const bracket = asegurarBracket(campeonato);
+      const encontrado = buscarPartidoBracket(bracket, descriptor.id);
+      if (!encontrado) throw new Error(`No se encontró el partido ${descriptor.id}.`);
+      const partido = encontrado.partido;
+      if (partido.estado === "completada") {
+        throw new Error(`El partido ${partido.id} ya está completado.`);
+      }
+      if (
+        !Array.isArray(descriptor.participantes) ||
+        String(partido.a) !== String(descriptor.participantes[0]) ||
+        String(partido.b) !== String(descriptor.participantes[1])
+      ) {
+        throw new Error(`Los participantes del partido ${partido.id} han cambiado.`);
+      }
+      if (!resultado || !resultado.ganador || !resultado.perdedor) {
+        throw new Error(`El partido ${partido.id} no tiene un ganador válido.`);
+      }
+      const participantes = new Set([String(partido.a), String(partido.b)]);
+      if (
+        !participantes.has(String(resultado.ganador)) ||
+        !participantes.has(String(resultado.perdedor)) ||
+        String(resultado.ganador) === String(resultado.perdedor)
+      ) {
+        throw new Error(`El resultado de ${partido.id} no corresponde a sus participantes.`);
+      }
+      partido.estado = "completada";
+      partido.semilla = resultado.semilla != null ? Number(resultado.semilla) : null;
+      partido.resultado = {
+        ganador: String(resultado.ganador),
+        perdedor: String(resultado.perdedor),
+        duracion: Number(resultado.duracion) || 0,
+        semilla: resultado.semilla != null ? Number(resultado.semilla) : null,
+        motivoFinal: resultado.motivoFinal || "elimination",
+      };
+      propagarPartidoBracket(bracket, partido);
     } else {
       throw new Error(`Tipo de batalla desconocido: ${descriptor.tipo}`);
     }
@@ -865,6 +924,10 @@
       if (campeonato.preliminar.repesca.estado === "completada") {
         construirRonda64(campeonato);
       }
+    }
+    const bracket = actualizarBracket(campeonato);
+    if (campeonato.fase === FASES.RONDA_64 && bracket.estado === "completado") {
+      campeonato.fase = FASES.FINALIZADO;
     }
     return campeonato;
   }
@@ -1075,6 +1138,9 @@
     FASES,
     letraGrupo,
     crear,
+    asegurarBracket,
+    actualizarBracket,
+    propagarPartidoBracket,
     obtenerSiguienteBatalla,
     registrarResultado,
     construirPreliminar,

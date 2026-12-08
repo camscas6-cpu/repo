@@ -124,7 +124,10 @@
   function describirSiguienteBatalla() {
     const descriptor = window.Campeonato.obtenerSiguienteBatalla(campeonato);
     if (!descriptor) {
-      anunciarEstadoBatalla("Round of 64 generated. Check the Championship section.");
+      const campeon = campeonato.bracket && campeonato.bracket.campeon;
+      anunciarEstadoBatalla(campeon
+        ? `Championship complete! ${nombrePais(campeon)} is the champion.`
+        : "Championship complete. Check the Championship section.");
       return;
     }
 
@@ -139,6 +142,10 @@
     const [a, b] = descriptor.participantes.map(nombrePais);
     if (descriptor.tipo === "repesca") {
       anunciarEstadoBatalla(`Next: Repechage · ${a} vs ${b}. Press ▶.`);
+      return;
+    }
+    if (descriptor.tipo === "bracket") {
+      anunciarEstadoBatalla(`Next: ${descriptor.rondaNombre} · ${a} vs ${b}. Press ▶.`);
       return;
     }
     anunciarEstadoBatalla(`Next: Preliminary ${descriptor.id} · ${a} vs ${b}. Press ▶.`);
@@ -365,15 +372,20 @@
         });
 
         const esRepesca = descriptor.tipo === "repesca";
+        const esBracket = descriptor.tipo === "bracket";
         batallaGuardada = {
           id: descriptor.id,
           fase: descriptor.tipo,
           etiqueta: esRepesca
             ? UI.ETIQUETAS_CAMPEONATO.repesca
-            : UI.ETIQUETAS_CAMPEONATO.preliminar,
+            : esBracket
+              ? descriptor.rondaNombre
+              : UI.ETIQUETAS_CAMPEONATO.preliminar,
           descripcion: esRepesca
             ? `Repesca · ${nombrePais(ids[0])} vs ${nombrePais(ids[1])}`
-            : `Preliminar ${descriptor.id} · ${nombrePais(ids[0])} vs ${nombrePais(ids[1])}`,
+            : esBracket
+              ? `${descriptor.rondaNombre} · ${nombrePais(ids[0])} vs ${nombrePais(ids[1])}`
+              : `Preliminar ${descriptor.id} · ${nombrePais(ids[0])} vs ${nombrePais(ids[1])}`,
           fecha,
           semilla,
           bodyCount: ids.length,
@@ -422,9 +434,13 @@
       console.error("[Batalla] El resultado no se pudo guardar en el almacenamiento local.");
     }
 
-    if (campeonato.fase === window.Campeonato.FASES.RONDA_64) {
+    if (campeonato.fase === window.Campeonato.FASES.FINALIZADO) {
       anunciarEstadoBatalla(
-        "Round of 64 complete! 52 direct qualifiers + 11 preliminary winners + 1 repechage winner."
+        `Championship complete! ${nombrePais(campeonato.bracket.campeon)} is the champion.`
+      );
+    } else if (descriptor.tipo === "repesca") {
+      anunciarEstadoBatalla(
+        "Round of 64 generated. 52 direct qualifiers + 11 preliminary winners + 1 repechage winner."
       );
     }
   }
@@ -434,7 +450,13 @@
     UI.mostrarSeccion("campeonato");
     UI.mostrarCampeonatoTab("ronda64");
     actualizarControlBatalla(false);
-    UI.mostrarEstado("Ronda de 64 generada y validada. El campeonato queda listo.", "ok");
+    const campeon = campeonato.bracket && campeonato.bracket.campeon;
+    UI.mostrarEstado(
+      campeon
+        ? `Campeonato completado. Campeón: ${nombrePais(campeon)}.`
+        : "El campeonato ha finalizado.",
+      "ok"
+    );
   }
 
   function restaurarBatallaGuardada(batalla) {
