@@ -11,18 +11,111 @@ test("all participants start with identical physical attributes", () => {
   assert.deepEqual([a.hp, a.radius, a.mass, a.resistance], [b.hp, b.radius, b.mass, b.resistance]);
   assert.ok(Math.abs(Math.hypot(a.vx, a.vy) - Math.hypot(b.vx, b.vy)) < 1e-9);
   assert.equal(a.hp, 100);
-  assert.equal(state.spikes.length, 2);
+  assert.equal(state.spikes.length, 1);
   assert.equal(state.blades.length, 1);
   assert.equal(state.healing.length, 1);
   assert.equal(state.speedBoosts.length, 1);
   assert.equal(a.radius, 58.5);
-  assert.equal(BattleSimulation.CONFIG.initialSpeed, 375);
-  assert.equal(BattleSimulation.CONFIG.minimumSpeed, 200);
+  assert.equal(BattleSimulation.CONFIG.initialSpeed, 425);
   assert.equal(BattleSimulation.CONFIG.maximumSpeed, 450);
-  assert.ok(Math.abs(Math.hypot(a.vx, a.vy) - 375) < 1e-9);
+  assert.equal(BattleSimulation.CONFIG.speedBoostDuration, 5);
+  assert.ok(Math.abs(Math.hypot(a.vx, a.vy) - 425) < 1e-9);
 });
 
-test("non-boundary impacts damage once per contact and all rebounds accelerate", () => {
+test("obstacle positions vary by seed, remain safe, and reproduce deterministically", () => {
+  const first = BattleSimulation.create(1234);
+  const repeated = BattleSimulation.create(1234);
+  const differentSeed = BattleSimulation.create(1235);
+  const positions = simulation => ({
+    spikes: simulation.state.spikes.map(({ x, y }) => [x, y]),
+    blades: simulation.state.blades.map(({ x, y }) => [x, y]),
+  });
+
+  assert.deepEqual(positions(first), positions(repeated));
+  assert.notDeepEqual(positions(first), positions(differentSeed));
+
+  const { arenaRadius, bodies, spikes, blades } = first.state;
+  const [body] = bodies;
+  const minimumSpikeDistance = Math.min(
+    arenaRadius - body.radius - 13,
+    Math.max(21, arenaRadius * 0.16)
+  );
+  for (const spike of spikes) {
+    const distance = Math.hypot(spike.x, spike.y);
+    assert.ok(distance >= minimumSpikeDistance);
+    assert.ok(distance <= arenaRadius - body.radius - spike.radius);
+    for (const other of bodies) {
+      assert.ok(
+        Math.hypot(spike.x - other.x, spike.y - other.y) >=
+          other.radius + spike.radius
+      );
+    }
+  }
+  for (let i = 0; i < spikes.length; i += 1) {
+    for (let j = i + 1; j < spikes.length; j += 1) {
+      assert.ok(
+        Math.hypot(spikes[i].x - spikes[j].x, spikes[i].y - spikes[j].y) >=
+          spikes[i].radius + spikes[j].radius
+      );
+    }
+  }
+  for (const blade of blades) {
+    const distance = Math.hypot(blade.x, blade.y);
+    assert.ok(distance >= arenaRadius * 0.2);
+    assert.ok(distance <= Math.min(
+      arenaRadius * 0.52,
+      arenaRadius - body.radius - blade.length / 2 - blade.radius
+    ));
+    for (const spike of spikes) {
+      assert.ok(
+        Math.hypot(blade.x - spike.x, blade.y - spike.y) >=
+          spike.radius + blade.length / 2 + 29
+      );
+    }
+  }
+});
+
+test("initial positions are farther apart and headings are seeded independently", () => {
+  const first = BattleSimulation.create(1234);
+  const repeated = BattleSimulation.create(1234);
+  const differentSeed = BattleSimulation.create(1235);
+  const [a, b] = first.state.bodies;
+  const separation = Math.hypot(b.x - a.x, b.y - a.y);
+  const headingDot = (a.vx * b.vx + a.vy * b.vy) /
+    (BattleSimulation.CONFIG.initialSpeed ** 2);
+
+  assert.ok(separation >= a.radius + b.radius + 150);
+  assert.deepEqual(
+    first.state.bodies.map(body => [body.vx, body.vy]),
+    repeated.state.bodies.map(body => [body.vx, body.vy])
+  );
+  assert.notDeepEqual(
+    first.state.bodies.map(body => [body.vx, body.vy]),
+    differentSeed.state.bodies.map(body => [body.vx, body.vy])
+  );
+  assert.ok(headingDot > -0.999);
+});
+
+test("participants recover their target speed after a velocity change", () => {
+  const simulation = BattleSimulation.create(1234);
+  const [body, opponent] = simulation.state.bodies;
+  simulation.state.spikes.length = 0;
+  simulation.state.blades.length = 0;
+  simulation.state.healing.length = 0;
+  simulation.state.speedBoosts.length = 0;
+  opponent.alive = false;
+  body.x = 0;
+  body.y = 0;
+  body.vx = 100;
+  body.vy = 0;
+
+  simulation.step();
+
+  assert.equal(body.targetSpeed, BattleSimulation.CONFIG.initialSpeed);
+  assert.ok(Math.abs(Math.hypot(body.vx, body.vy) - BattleSimulation.CONFIG.initialSpeed) < 1e-9);
+});
+
+test("spikes and participant collisions damage while blades only rebound", () => {
   function isolatedSimulation() {
     const simulation = BattleSimulation.create(1234);
     const { state } = simulation;
@@ -41,7 +134,7 @@ test("non-boundary impacts damage once per contact and all rebounds accelerate",
   wallBody.vx = BattleSimulation.CONFIG.initialSpeed;
   wallBody.vy = 0;
   wall.step();
-  assert.ok(Math.abs(Math.hypot(wallBody.vx, wallBody.vy) - 379.5) < 1e-9);
+  assert.ok(Math.abs(Math.hypot(wallBody.vx, wallBody.vy) - BattleSimulation.CONFIG.initialSpeed) < 1e-9);
   assert.equal(wallBody.hp, 100);
   assert.equal(wall.state.events.length, 0);
 
@@ -52,7 +145,8 @@ test("non-boundary impacts damage once per contact and all rebounds accelerate",
   const cappedBody = cappedWall.state.bodies[0];
   cappedBody.x = cappedWall.state.arenaRadius - cappedBody.radius - 1;
   cappedBody.y = 0;
-  cappedBody.vx = BattleSimulation.CONFIG.maximumSpeed;
+  cappedBody.targetSpeed = BattleSimulation.CONFIG.maximumSpeed;
+  cappedBody.vx = 500;
   cappedBody.vy = 0;
   cappedWall.step();
   assert.equal(Math.hypot(cappedBody.vx, cappedBody.vy), BattleSimulation.CONFIG.maximumSpeed);
@@ -71,8 +165,9 @@ test("non-boundary impacts damage once per contact and all rebounds accelerate",
   spikeBody.vx = spikeNormalX * BattleSimulation.CONFIG.initialSpeed;
   spikeBody.vy = spikeNormalY * BattleSimulation.CONFIG.initialSpeed;
   spike.step();
-  assert.ok(Math.abs(Math.hypot(spikeBody.vx, spikeBody.vy) - 338.25) < 1e-9);
+  assert.ok(Math.abs(Math.hypot(spikeBody.vx, spikeBody.vy) - BattleSimulation.CONFIG.initialSpeed) < 1e-9);
   assert.equal(spikeBody.hp, 90);
+  assert.equal(spikeBody.hitFlashType, "spike");
   assert.equal(spike.state.events.filter(event => event.type === "spike").length, 1);
   spikeBody.x = 0;
   spikeBody.y = 0;
@@ -100,9 +195,10 @@ test("non-boundary impacts damage once per contact and all rebounds accelerate",
   bladeBody.vx = -bladeNormalX * BattleSimulation.CONFIG.initialSpeed;
   bladeBody.vy = -bladeNormalY * BattleSimulation.CONFIG.initialSpeed;
   blade.step();
-  assert.ok(Math.hypot(bladeBody.vx, bladeBody.vy) > 365);
-  assert.equal(bladeBody.hp, 90);
-  assert.equal(blade.state.events.filter(event => event.type === "blade").length, 1);
+  assert.ok(Math.abs(Math.hypot(bladeBody.vx, bladeBody.vy) - BattleSimulation.CONFIG.initialSpeed) < 1e-9);
+  assert.equal(bladeBody.hp, 100);
+  assert.equal(bladeBody.hitFlashType, null);
+  assert.equal(blade.state.events.filter(event => event.type === "blade").length, 0);
   bladeBody.x = 0;
   bladeBody.y = 0;
   bladeBody.vx = 0;
@@ -113,8 +209,24 @@ test("non-boundary impacts damage once per contact and all rebounds accelerate",
   bladeBody.vx = -bladeNormalX * BattleSimulation.CONFIG.initialSpeed;
   bladeBody.vy = -bladeNormalY * BattleSimulation.CONFIG.initialSpeed;
   blade.step();
-  assert.equal(bladeBody.hp, 80);
+  assert.equal(bladeBody.hp, 100);
   assert.ok(blade.state.time < 7.5);
+
+  const separatingBlade = isolatedSimulation();
+  const separatingBladeBody = separatingBlade.state.bodies[0];
+  separatingBlade.state.bodies[1].alive = false;
+  separatingBlade.state.spikes.length = 0;
+  const separatingBladeObstacle = separatingBlade.state.blades[0];
+  const nextBladeAngle = separatingBladeObstacle.angle + separatingBladeObstacle.omega * BattleSimulation.STEP;
+  const separatingAngle = nextBladeAngle + Math.PI / 2;
+  const separatingDistance = separatingBladeBody.radius + separatingBladeObstacle.radius - 10;
+  separatingBladeBody.x = separatingBladeObstacle.x + Math.cos(separatingAngle) * separatingDistance;
+  separatingBladeBody.y = separatingBladeObstacle.y + Math.sin(separatingAngle) * separatingDistance;
+  separatingBladeBody.vx = Math.cos(separatingAngle) * BattleSimulation.CONFIG.initialSpeed;
+  separatingBladeBody.vy = Math.sin(separatingAngle) * BattleSimulation.CONFIG.initialSpeed;
+  separatingBlade.step();
+  assert.equal(separatingBladeBody.hp, 100);
+  assert.equal(separatingBladeBody.hitFlashType, null);
 
   const collision = isolatedSimulation();
   const [a, b] = collision.state.bodies;
@@ -129,8 +241,8 @@ test("non-boundary impacts damage once per contact and all rebounds accelerate",
   b.vx = -BattleSimulation.CONFIG.initialSpeed;
   b.vy = 0;
   collision.step();
-  assert.ok(Math.abs(Math.hypot(a.vx, a.vy) - 363) < 1e-9);
-  assert.ok(Math.abs(Math.hypot(b.vx, b.vy) - 363) < 1e-9);
+  assert.ok(Math.abs(Math.hypot(a.vx, a.vy) - BattleSimulation.CONFIG.initialSpeed) < 1e-9);
+  assert.ok(Math.abs(Math.hypot(b.vx, b.vy) - BattleSimulation.CONFIG.initialSpeed) < 1e-9);
   assert.deepEqual([a.hp, b.hp], [95, 95]);
   a.x = -70;
   b.x = 70;
@@ -147,10 +259,14 @@ test("non-boundary impacts damage once per contact and all rebounds accelerate",
   assert.ok(collision.state.time < 3.5);
 });
 
-test("healing and speed pickups share a five-second cooldown", () => {
+test("healing and speed pickups use separate cooldowns", () => {
   const healing = BattleSimulation.create(1234);
   const healingBody = healing.state.bodies[0];
   const healingPickup = healing.state.healing[0];
+  healingPickup.spawnAt = 0;
+  healingPickup.respawnAt = 0;
+  healingPickup.spawned = true;
+  healingPickup.active = true;
   healing.state.bodies[1].alive = false;
   healing.state.spikes.length = 0;
   healing.state.blades.length = 0;
@@ -162,11 +278,34 @@ test("healing and speed pickups share a five-second cooldown", () => {
   healingBody.hp = 90;
   healing.step();
   assert.equal(healingPickup.active, false);
-  assert.equal(healingPickup.respawnAt, healing.state.time + BattleSimulation.CONFIG.pickupCooldown);
+  assert.equal(healingBody.hitFlashType, "heal");
+  assert.equal(BattleSimulation.CONFIG.healingCooldown, 8);
+  assert.equal(healingPickup.respawnAt, healing.state.time + BattleSimulation.CONFIG.healingCooldown);
+
+  const healingRespawnAt = healingPickup.respawnAt;
+  healingBody.hp = 90;
+  while (healingPickup.uses < 2) {
+    healingBody.x = healingPickup.x;
+    healingBody.y = healingPickup.y;
+    healingBody.vx = 0;
+    healingBody.vy = 0;
+    healing.step();
+  }
+  assert.equal(healingPickup.uses, 2);
+  assert.ok(healing.state.time >= healingRespawnAt);
+  assert.ok(healing.state.time - healingRespawnAt <= BattleSimulation.STEP);
+  assert.equal(
+    healingPickup.respawnAt,
+    healing.state.time + BattleSimulation.CONFIG.healingCooldown
+  );
 
   const acceleration = BattleSimulation.create(5678);
   const accelerationBody = acceleration.state.bodies[0];
   const speedPickup = acceleration.state.speedBoosts[0];
+  speedPickup.spawnAt = 0;
+  speedPickup.respawnAt = 0;
+  speedPickup.spawned = true;
+  speedPickup.active = true;
   acceleration.state.bodies[1].alive = false;
   acceleration.state.spikes.length = 0;
   acceleration.state.blades.length = 0;
@@ -177,7 +316,126 @@ test("healing and speed pickups share a five-second cooldown", () => {
   accelerationBody.vy = 0;
   acceleration.step();
   assert.equal(speedPickup.active, false);
-  assert.equal(speedPickup.respawnAt, acceleration.state.time + BattleSimulation.CONFIG.pickupCooldown);
+  assert.equal(accelerationBody.hitFlashType, "boost");
+  assert.equal(accelerationBody.targetSpeed, BattleSimulation.CONFIG.maximumSpeed);
+  assert.ok(
+    Math.abs(Math.hypot(accelerationBody.vx, accelerationBody.vy) - BattleSimulation.CONFIG.maximumSpeed) < 1e-9
+  );
+  assert.equal(BattleSimulation.CONFIG.speedBoostCooldown, 5);
+  assert.equal(speedPickup.respawnAt, acceleration.state.time + BattleSimulation.CONFIG.speedBoostCooldown);
+  assert.equal(
+    accelerationBody.speedBoostUntil,
+    acceleration.state.time + BattleSimulation.CONFIG.speedBoostDuration
+  );
+
+  while (acceleration.state.time < accelerationBody.speedBoostUntil) {
+    accelerationBody.x = speedPickup.x + 200;
+    accelerationBody.y = 0;
+    accelerationBody.vx = 0;
+    accelerationBody.vy = 0;
+    acceleration.step();
+  }
+  assert.equal(accelerationBody.targetSpeed, BattleSimulation.CONFIG.initialSpeed);
+  assert.equal(accelerationBody.speedBoostUntil, 0);
+  assert.equal(speedPickup.active, true);
+
+  accelerationBody.x = speedPickup.x;
+  accelerationBody.y = speedPickup.y;
+  accelerationBody.vx = 0;
+  accelerationBody.vy = 0;
+  acceleration.step();
+  assert.equal(accelerationBody.targetSpeed, BattleSimulation.CONFIG.maximumSpeed);
+  assert.equal(speedPickup.active, false);
+  assert.equal(speedPickup.uses, 2);
+  assert.equal(acceleration.state.events.filter(event => event.type === "boost").length, 2);
+});
+
+test("healing and speed pickups appear on their scheduled time", () => {
+  const simulation = BattleSimulation.create(1234);
+  const healingPickup = simulation.state.healing[0];
+  const speedPickup = simulation.state.speedBoosts[0];
+
+  assert.equal(healingPickup.spawned, false);
+  assert.equal(healingPickup.active, false);
+  assert.ok(
+    healingPickup.spawnAt >= BattleSimulation.CONFIG.healingSpawnMinimum &&
+    healingPickup.spawnAt <= BattleSimulation.CONFIG.healingSpawnMaximum
+  );
+  assert.equal(speedPickup.spawned, false);
+  assert.equal(speedPickup.active, false);
+  assert.ok(
+    speedPickup.spawnAt >= BattleSimulation.CONFIG.speedBoostSpawnMinimum &&
+    speedPickup.spawnAt <= BattleSimulation.CONFIG.speedBoostSpawnMaximum
+  );
+
+  simulation.state.time = healingPickup.spawnAt - 0.5;
+  simulation.step();
+  assert.equal(healingPickup.spawned, false);
+
+  simulation.state.time = healingPickup.spawnAt;
+  simulation.step();
+  assert.equal(healingPickup.spawned, true);
+  assert.equal(healingPickup.active, true);
+
+  simulation.state.time = speedPickup.spawnAt - 0.5;
+  simulation.step();
+  assert.equal(speedPickup.spawned, false);
+
+  simulation.state.time = speedPickup.spawnAt;
+  simulation.step();
+  assert.equal(speedPickup.spawned, true);
+  assert.equal(speedPickup.active, true);
+});
+
+test("dos pinchos extra aparecen en lados opuestos cuando quedan 3 esferas", () => {
+  const simulation = BattleSimulation.create(1, { bodyCount: 8 });
+  for (let guard = 0; !simulation.state.edgeSpikesSpawned && !simulation.state.ended; guard += 1) {
+    assert.ok(guard < 60 * 120, "los pinchos extra no aparecieron");
+    simulation.step();
+  }
+
+  assert.equal(simulation.state.edgeSpikesSpawned, true);
+  assert.equal(simulation.state.spikes.length, 3);
+  const [initialSpike, firstEdge, secondEdge] = simulation.state.spikes;
+  assert.ok(initialSpike.id.startsWith("spike-0"));
+  assert.equal(firstEdge.id, "spike-edge-0");
+  assert.equal(secondEdge.id, "spike-edge-1");
+  assert.equal(firstEdge.radius, initialSpike.radius);
+  assert.equal(firstEdge.spawnAt, secondEdge.spawnAt);
+  assert.ok(
+    Math.abs(firstEdge.activeAt - firstEdge.spawnAt - BattleSimulation.CONFIG.edgeSpikeAppearSeconds) < 1e-9
+  );
+
+  const firstDistance = Math.hypot(firstEdge.x, firstEdge.y);
+  const secondDistance = Math.hypot(secondEdge.x, secondEdge.y);
+  assert.ok(Math.abs(firstDistance - secondDistance) < 1e-9);
+  assert.ok(Math.abs(firstDistance - (simulation.state.arenaRadius - firstEdge.radius - 6)) < 1e-9);
+  let angleDelta = Math.abs(Math.atan2(firstEdge.y, firstEdge.x) - Math.atan2(secondEdge.y, secondEdge.x));
+  if (angleDelta > Math.PI) angleDelta = Math.PI * 2 - angleDelta;
+  assert.ok(Math.abs(angleDelta - Math.PI) < 1e-9);
+
+  const contactBody = simulation.state.bodies.find(body => body.alive);
+  for (const body of simulation.state.bodies) {
+    if (body !== contactBody) body.alive = false;
+  }
+  simulation.state.blades.length = 0;
+  simulation.state.spikes = [firstEdge];
+  contactBody.hp = 100;
+  const normalX = firstEdge.x / firstDistance;
+  const normalY = firstEdge.y / firstDistance;
+  contactBody.x = firstEdge.x - normalX * (contactBody.radius + firstEdge.radius + 1);
+  contactBody.y = firstEdge.y - normalY * (contactBody.radius + firstEdge.radius + 1);
+  contactBody.vx = normalX * BattleSimulation.CONFIG.initialSpeed;
+  contactBody.vy = normalY * BattleSimulation.CONFIG.initialSpeed;
+  simulation.state.time = firstEdge.activeAt;
+  simulation.state.events.length = 0;
+  simulation.step();
+  assert.equal(contactBody.hp, 100 - BattleSimulation.CONFIG.spikeDamage);
+  assert.equal(contactBody.hitFlashType, "spike");
+  assert.equal(
+    simulation.state.events.filter(event => event.type === "spike" && event.amount === 10).length,
+    1
+  );
 });
 
 test("a seed reproduces the same simulation result", () => {
@@ -198,7 +456,7 @@ test("1000 seeded battles finish promptly and have no systematic side winner", (
     const result = simulation.runToEnd();
     const [a, b] = simulation.state.bodies;
 
-    assert.ok(result.duration > 0 && result.duration <= 30);
+    assert.ok(result.duration > 0 && result.duration <= BattleSimulation.CONFIG.maximumSeconds);
     assert.equal(result.winner === "A" ? a.hp : b.hp, result.remainingHp);
     assert.equal(result.winner === "A" ? b.hp : a.hp, 0);
     assert.ok(a.hp >= 0 && a.hp <= 100);
@@ -211,16 +469,16 @@ test("1000 seeded battles finish promptly and have no systematic side winner", (
     }
     for (const event of simulation.state.events) {
       if (event.type === "collision") assert.equal(event.amount, 5);
-      if (event.type === "spike" || event.type === "blade") assert.equal(event.amount, 10);
+      if (event.type === "spike") assert.equal(event.amount, 10);
     }
   }
 
   assert.ok(Math.abs(wins.A - wins.B) <= 100, `A/B wins: ${wins.A}/${wins.B}`);
-  assert.ok(totalDuration / 1000 >= 10 && totalDuration / 1000 <= 20);
+  assert.ok(totalDuration / 1000 >= 10 && totalDuration / 1000 <= 25);
   assert.ok(overtimeBattles <= 500);
   assert.ok(eventTotals.collision > 1000);
   assert.ok(eventTotals.spike > 1000);
-  assert.ok(eventTotals.blade > 1000);
+  assert.equal(eventTotals.blade || 0, 0);
   assert.ok(eventTotals.heal > 0);
   assert.ok(eventTotals.boost > 0);
 });
@@ -269,4 +527,43 @@ test("participants never leave the arena or remain overlapped during a live simu
       }
     }
   }
+});
+
+test("battle royale de 8 cuerpos termina con un superviviente y clasificación completa", () => {
+  for (let seed = 1; seed <= 12; seed += 1) {
+    const simulation = BattleSimulation.create(seed, { bodyCount: 8 });
+    assert.equal(simulation.state.bodies.length, 8);
+    assert.equal(simulation.state.isBattleRoyale, true);
+
+    const resultado = simulation.runToEnd();
+    assert.equal(resultado.bodyCount, 8);
+    assert.equal(resultado.classification.length, 8);
+    assert.equal(new Set(resultado.classification).size, 8);
+    assert.equal(resultado.classification[0], resultado.winnerIndex);
+    assert.equal(resultado.eliminationOrder.length, 7);
+    assert.equal(new Set(resultado.eliminationOrder).size, 7);
+    assert.ok(!resultado.eliminationOrder.includes(resultado.winnerIndex));
+    assert.equal(simulation.state.bodies[resultado.winnerIndex].alive, true);
+  }
+});
+
+test("battle royale de 7 cuerpos es determinista y no deja cuerpos fuera de la arena", () => {
+  const a = BattleSimulation.create(4242, { bodyCount: 7 });
+  const b = BattleSimulation.create(4242, { bodyCount: 7 });
+
+  while (!a.state.ended) {
+    a.step();
+    for (const body of a.state.bodies) {
+      if (!body.alive) continue;
+      assert.ok(
+        Math.hypot(body.x, body.y) <= a.state.softRadius - body.radius + 0.01,
+        `cuerpo ${body.index} fuera de la arena`
+      );
+    }
+  }
+  b.runToEnd();
+
+  assert.deepEqual(a.state.result, b.state.result);
+  assert.equal(a.state.result.classification.length, 7);
+  assert.equal(a.state.result.eliminationOrder.length, 6);
 });

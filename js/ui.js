@@ -53,6 +53,16 @@ const UI = {
     return n.toLocaleString("es-ES");
   },
 
+  formatearTiempo(segundos) {
+    if (segundos == null || !Number.isFinite(Number(segundos))) return "—";
+    const decimasTotales = Math.round(Number(segundos) * 10);
+    const minutos = Math.floor(decimasTotales / 600);
+    const decimasRestantes = decimasTotales % 600;
+    const segundosEnteros = Math.floor(decimasRestantes / 10);
+    const decima = decimasRestantes % 10;
+    return `${String(minutos).padStart(2, "0")}:${String(segundosEnteros).padStart(2, "0")}.${decima}`;
+  },
+
   /**
    * Normaliza el nombre de la comunidad autónoma para consistencia.
    */
@@ -81,13 +91,6 @@ const UI = {
 
   // ---------- Pantalla de batalla ----------
 
-  renderCabeceraBatalla(episodio, numeroBatalla, totalBatallas) {
-    const episodioEl = this.obtenerElemento("episodio-num");
-    const batallaEl = this.obtenerElemento("batalla-progreso");
-    if (episodioEl) episodioEl.textContent = episodio;
-    if (batallaEl) batallaEl.textContent = `Batalla ${numeroBatalla}/${totalBatallas}`;
-  },
-
   limpiarPantallaBatalla() {
     if (window.BattleView) {
       window.BattleView.clear();
@@ -95,15 +98,11 @@ const UI = {
       ["a", "b"].forEach(lado => {
         const nombre = this.obtenerElemento("nombre-" + lado);
         const vida = this.obtenerElemento("vida-texto-" + lado);
-        if (nombre) nombre.textContent = "—";
+        if (nombre) nombre.textContent = "-";
         if (vida) vida.textContent = "— HP";
       });
     }
 
-    const episodio = this.obtenerElemento("episodio-num");
-    const progreso = this.obtenerElemento("batalla-progreso");
-    if (episodio) episodio.textContent = "-";
-    if (progreso) progreso.textContent = "Batalla -";
   },
 
   renderEstadisticasBatalla(contenedor, municipio) {
@@ -254,7 +253,7 @@ const UI = {
 
       // Mostrar datos definitivos del municipio final (valores reales de la batalla)
       elNombre.textContent = municipioFinal.name || "—";
-      elUbicacion.textContent = `${municipioFinal.province || "—"}, ${municipioFinal.autonomousCommunity || "—"}`;
+      elUbicacion.textContent = municipioFinal.autonomousCommunity || municipioFinal.province || "—";
       this.renderImagenMunicipio(elImagen, municipioFinal);
 
       // Mostrar POB, SUP, SUE, BON fijos (definitivos del motor)
@@ -286,7 +285,7 @@ const UI = {
       if (nombreIter >= nombreIteraciones) {
         nombreTerminado = true;
         elNombre.textContent = municipioFinal.name || "—";
-        elUbicacion.textContent = `${municipioFinal.province || "—"}, ${municipioFinal.autonomousCommunity || "—"}`;
+        elUbicacion.textContent = municipioFinal.autonomousCommunity || municipioFinal.province || "—";
         this.renderImagenMunicipio(elImagen, municipioFinal);
         if (onSound) onSound("fijar", "municipios");
         ejecutarSueBon();
@@ -377,7 +376,7 @@ const UI = {
     card.style.boxShadow = "";
 
     nombre.textContent = municipio.name || "—";
-    ubicacion.textContent = `${this.normalizarProvincia(municipio) || "—"}, ${this.normalizarComunidad(municipio) || "—"}`;
+    ubicacion.textContent = this.normalizarComunidad(municipio) || this.normalizarProvincia(municipio) || "—";
 
     // Poder final (puede venir como municipio.poder o municipio.poderFinal)
     const poderValor = municipio.poderFinal !== undefined ? municipio.poderFinal : municipio.poder;
@@ -438,13 +437,14 @@ const UI = {
     thead.innerHTML = `
       <tr>
         <th>#</th>
-        <th>Municipio</th>
-        <th>Provincia</th>
+        <th>País</th>
+        <th title="Puntos de liga">Puntos</th>
+        <th title="Tiempo medio de victoria">Tiempo medio</th>
+        <th>Continente</th>
         <th>PJ</th>
         <th>V</th>
         <th>E</th>
         <th>D</th>
-        <th>Pts</th>
         <th>Victorias %</th>
       </tr>
     `;
@@ -467,15 +467,18 @@ const UI = {
         (m.provisional ? ' <span style="color:var(--text-muted);font-size:0.7rem;">(prov.)</span>' : "");
       tr.appendChild(tdMun);
 
+      const tdPts = document.createElement("td");
+      tdPts.innerHTML = "<strong>" + this.formatearNumero(m.puntos) + "</strong>";
+      tr.appendChild(tdPts);
+      tr.appendChild(this.crearElemento("td", {
+        texto: this.formatearTiempo(m.tiempoMedioVictoria),
+      }));
+
       tr.appendChild(this.crearElemento("td", { texto: this.normalizarProvincia(m) }));
       tr.appendChild(this.crearElemento("td", { texto: this.formatearNumero(m.partidosJugados) }));
       tr.appendChild(this.crearElemento("td", { texto: this.formatearNumero(m.victorias) }));
       tr.appendChild(this.crearElemento("td", { texto: this.formatearNumero(m.empates) }));
       tr.appendChild(this.crearElemento("td", { texto: this.formatearNumero(m.derrotas) }));
-
-      const tdPts = document.createElement("td");
-      tdPts.innerHTML = "<strong>" + this.formatearNumero(m.puntos) + "</strong>";
-      tr.appendChild(tdPts);
 
       const porcentajeVictorias = m.partidosJugados
         ? `${Math.round((m.victorias / m.partidosJugados) * 100)}%`
@@ -488,6 +491,111 @@ const UI = {
     tbody.appendChild(fragmento);
     tabla.appendChild(tbody);
     contenedor.appendChild(tabla);
+  },
+
+  mostrarTransicionClasificacion(clasificacion, ganadorId, posicionAnterior) {
+    const dialog = this.obtenerElemento("popup-clasificacion");
+    const titulo = this.obtenerElemento("popup-clasificacion-titulo");
+    const cambio = this.obtenerElemento("popup-clasificacion-cambio");
+    const contenedor = this.obtenerElemento("popup-clasificacion-tabla");
+    if (!dialog || !titulo || !cambio || !contenedor) return false;
+    if (typeof dialog.showModal !== "function") {
+      console.error("[UI] Este navegador no permite mostrar el popup de clasificación.");
+      return false;
+    }
+
+    const ganador = ganadorId == null
+      ? null
+      : clasificacion.find(m => String(m.id) === String(ganadorId)) || null;
+    const posicionNueva = ganador ? ganador.posicion : null;
+    titulo.textContent = ganador
+      ? `¡Victoria de ${ganador.nombre}!`
+      : "Batalla finalizada";
+    cambio.textContent = "";
+
+    if (ganador && Number.isInteger(posicionAnterior) && Number.isInteger(posicionNueva)) {
+      const movimiento = this.crearElemento("div", {
+        clase: "clasificacion-popup__movimiento",
+      });
+      const puestoAnterior = this.crearElemento("span", {
+        clase: "clasificacion-popup__puesto-anterior",
+        texto: `#${this.formatearNumero(posicionAnterior)}`,
+      });
+      const flecha = this.crearElemento("span", {
+        clase: "clasificacion-popup__flecha",
+        texto: posicionAnterior === posicionNueva ? "→" : posicionAnterior > posicionNueva ? "↑" : "↓",
+      });
+      const puestoNuevo = this.crearElemento("span", {
+        clase: "clasificacion-popup__puesto-nuevo",
+        texto: `#${this.formatearNumero(posicionNueva)}`,
+      });
+      const diferencia = Math.abs(posicionAnterior - posicionNueva);
+      const etiqueta = posicionAnterior > posicionNueva
+        ? `Sube ${this.formatearNumero(diferencia)} ${diferencia === 1 ? "puesto" : "puestos"}`
+        : posicionAnterior < posicionNueva
+          ? `Baja ${this.formatearNumero(diferencia)} ${diferencia === 1 ? "puesto" : "puestos"}`
+          : `Mantiene el puesto ${this.formatearNumero(posicionNueva)}`;
+
+      movimiento.append(puestoAnterior, flecha, puestoNuevo);
+      movimiento.appendChild(this.crearElemento("span", {
+        clase: "clasificacion-popup__etiqueta-movimiento",
+        texto: etiqueta,
+      }));
+      cambio.appendChild(movimiento);
+    } else {
+      cambio.textContent = "Clasificación de la competición tras esta batalla";
+    }
+
+    contenedor.textContent = "";
+    const tabla = this.crearElemento("table", {
+      clase: "clasificacion-popup__tabla",
+      atributos: { "aria-label": "Top 10 de la clasificación y posición del país ganador" },
+    });
+    const thead = document.createElement("thead");
+    thead.innerHTML = "<tr><th>#</th><th>País</th><th title=\"Tiempo medio de victoria\">Tiempo</th><th>Pts</th></tr>";
+    tabla.appendChild(thead);
+
+    const filas = clasificacion.slice(0, 10);
+    if (ganador && !filas.some(m => String(m.id) === String(ganador.id))) {
+      filas.push(ganador);
+    }
+    const tbody = document.createElement("tbody");
+    filas.forEach((municipio, indice) => {
+      const esGanador = ganador && String(municipio.id) === String(ganador.id);
+      const fila = this.crearElemento("tr", {
+        clase: esGanador ? "clasificacion-popup__fila-ganador" : "",
+      });
+      fila.style.setProperty("--fila-index", String(indice));
+
+      const celdaPuesto = document.createElement("td");
+      celdaPuesto.appendChild(this.crearElemento("span", {
+        clase: "clasificacion-popup__puesto",
+        texto: `#${this.formatearNumero(municipio.posicion)}`,
+      }));
+      fila.appendChild(celdaPuesto);
+      const celdaNombre = document.createElement("td");
+      const nombre = this.crearElemento("span", {
+        clase: "clasificacion-popup__municipio",
+        texto: municipio.nombre,
+      });
+      nombre.title = municipio.nombre;
+      celdaNombre.appendChild(nombre);
+      fila.appendChild(celdaNombre);
+      fila.appendChild(this.crearElemento("td", {
+        texto: this.formatearTiempo(municipio.tiempoMedioVictoria),
+      }));
+      fila.appendChild(this.crearElemento("td", {
+        texto: this.formatearNumero(municipio.puntos),
+      }));
+      tbody.appendChild(fila);
+    });
+    tabla.appendChild(tbody);
+    contenedor.appendChild(tabla);
+
+    if (!dialog.open) dialog.showModal();
+    titulo.focus({ preventScroll: true });
+    contenedor.scrollTop = 0;
+    return true;
   },
 
   // ---------- Filtros territoriales ----------
@@ -511,7 +619,7 @@ const UI = {
       .filter(p => p && p !== "—")
       .sort((a, b) => a.localeCompare(b));
 
-    selComunidad.innerHTML = '<option value="todos">Todas las comunidades</option>';
+    selComunidad.innerHTML = '<option value="todos">Todas las regiones</option>';
     comunidades.forEach(c => {
       const opt = document.createElement("option");
       opt.value = c;
@@ -520,7 +628,7 @@ const UI = {
       selComunidad.appendChild(opt);
     });
 
-    selProvincia.innerHTML = '<option value="todos">Todas las provincias</option>';
+    selProvincia.innerHTML = '<option value="todos">Todos los continentes</option>';
     provincias.forEach(p => {
       const opt = document.createElement("option");
       opt.value = p;
@@ -552,7 +660,7 @@ const UI = {
 
     if (lista.length === 0) {
       const vacío = this.crearElemento("p", {
-        texto: "No se encontrados municipios.",
+        texto: "No se han encontrado países.",
       });
       vacío.style.color = "var(--text-muted)";
       vacío.style.padding = "20px";
@@ -576,20 +684,395 @@ const UI = {
 
       const ubicacionM = document.createElement("div");
       ubicacionM.className = "ubicacion-m";
-      ubicacionM.textContent = `${this.normalizarProvincia(m) || "—"}, ${this.normalizarComunidad(m) || "—"}`;
+      ubicacionM.textContent = this.normalizarComunidad(m) || this.normalizarProvincia(m) || "—";
       info.appendChild(ubicacionM);
 
       item.appendChild(info);
 
       const chip = document.createElement("div");
       chip.className = "poder-chip";
-      chip.textContent = this.formatearNumero(m.puntos !== undefined ? m.puntos : "—");
+      if (m.poblacion !== undefined && m.poblacion !== null) {
+        chip.textContent = `${this.formatearNumero(m.poblacion)} hab.`;
+      } else {
+        chip.textContent = this.formatearNumero(m.puntos !== undefined ? m.puntos : "—");
+      }
       item.appendChild(chip);
 
       fragmento.appendChild(item);
     });
 
     contenedor.appendChild(fragmento);
+  },
+
+  // ---------- Campeonato ----------
+
+  ETIQUETAS_CAMPEONATO: {
+    clasificacion: "QUALIFIED",
+    preliminar: "PRELIMINARY ROUND",
+    repesca: "REPECHAGE BATTLE",
+    ronda64: "ROUND OF 64",
+  },
+
+  crearEtiquetaCampeonato(texto, tipo = "") {
+    return this.crearElemento("span", {
+      clase: `campeonato-etiqueta${tipo ? ` campeonato-etiqueta--${tipo}` : ""}`,
+      texto,
+    });
+  },
+
+  crearPaisCampeonato(id, paisPorId, opciones = {}) {
+    const pais = (paisPorId && paisPorId(id)) || {
+      id,
+      name: String(id),
+      province: "",
+      autonomousCommunity: "",
+      image: "",
+    };
+    const chip = document.createElement("span");
+    chip.className = `campeonato-pais${opciones.clase ? ` ${opciones.clase}` : ""}`;
+
+    if (opciones.posicion != null) {
+      const posicion = document.createElement("span");
+      posicion.className = "campeonato-pais__posicion";
+      posicion.textContent = String(opciones.posicion);
+      chip.appendChild(posicion);
+    }
+
+    const bandera = document.createElement("span");
+    bandera.className = "campeonato-pais__bandera";
+    if (pais.image) {
+      const img = document.createElement("img");
+      img.src = pais.image;
+      img.alt = "";
+      img.loading = "lazy";
+      bandera.appendChild(img);
+    } else {
+      bandera.textContent = (pais.name || "?").charAt(0).toUpperCase();
+    }
+    chip.appendChild(bandera);
+
+    const nombre = document.createElement("span");
+    nombre.className = "campeonato-pais__nombre";
+    nombre.textContent = pais.name || String(id);
+    chip.appendChild(nombre);
+
+    if (opciones.etiqueta) {
+      chip.appendChild(this.crearEtiquetaCampeonato(opciones.etiqueta, opciones.tipoEtiqueta || ""));
+    }
+
+    return chip;
+  },
+
+  mostrarCampeonatoTab(tab) {
+    document.querySelectorAll("[data-campeonato-tab]").forEach(boton => {
+      const activo = boton.dataset.campeonatoTab === tab;
+      boton.classList.toggle("active", activo);
+      boton.setAttribute("aria-selected", String(activo));
+    });
+    document.querySelectorAll("[data-campeonato-panel]").forEach(panel => {
+      panel.classList.toggle("active", panel.dataset.campeonatoPanel === tab);
+    });
+  },
+
+  renderEstadisticasCampeonato(campeonato, estado, contenedorId) {
+    const contenedor = this.obtenerElemento(contenedorId);
+    if (!contenedor) return;
+    contenedor.innerHTML = "";
+
+    const resumen = window.Campeonato.resumen(campeonato);
+    const duraciones = (estado.historial || [])
+      .map(item => Number(item.duracion))
+      .filter(valor => Number.isFinite(valor) && valor >= 0);
+    const duracionMedia = duraciones.length
+      ? duraciones.reduce((total, valor) => total + valor, 0) / duraciones.length
+      : null;
+
+    const tarjetas = [
+      { label: "Países", valor: 195 },
+      { label: "Batallas disputadas", valor: estado.partidosTotales || 0 },
+      { label: "Clasificación", valor: `${resumen.batallasClasificacionCompletadas}/${resumen.batallasClasificacion}` },
+      { label: "Directos a 64", valor: resumen.directosClasificacion },
+      { label: "Preliminares", valor: `${resumen.enfrentamientosPreliminaresCompletados}/${resumen.enfrentamientosPreliminares || 13}` },
+      { label: "Directos preliminar", valor: resumen.directosPreliminar },
+      { label: "Repesca", valor: resumen.repescaCompletada ? "Completada" : "Pendiente" },
+      { label: "Ronda de 64", valor: `${resumen.ronda64}/64` },
+      { label: "Duración media", valor: duracionMedia == null ? "—" : this.formatearTiempo(duracionMedia) },
+    ];
+
+    tarjetas.forEach(tarjeta => {
+      const card = this.crearElemento("div", { clase: "stat-card" });
+      card.appendChild(this.crearElemento("div", { clase: "valor", texto: tarjeta.valor }));
+      card.appendChild(this.crearElemento("div", { clase: "label", texto: tarjeta.label }));
+      contenedor.appendChild(card);
+    });
+  },
+
+  renderCampeonatoResumen(campeonato, contenedorId) {
+    const contenedor = this.obtenerElemento(contenedorId);
+    if (!contenedor) return;
+    contenedor.innerHTML = "";
+
+    const resumen = window.Campeonato.resumen(campeonato);
+    const tarjetas = [
+      { valor: 195, label: "Países" },
+      { valor: resumen.grupos, label: "Grupos" },
+      { valor: `${resumen.batallasClasificacionCompletadas}/${resumen.batallasClasificacion}`, label: "Batallas clasificación" },
+      { valor: resumen.directosClasificacion, label: "Directos a 64" },
+      { valor: `${resumen.enfrentamientosPreliminaresCompletados}/${resumen.enfrentamientosPreliminares || 13}`, label: "Preliminares" },
+      { valor: resumen.directosPreliminar, label: "Directos preliminar" },
+      { valor: resumen.repescaCompletada ? "Sí" : "No", label: "Repesca" },
+      { valor: resumen.ronda64, label: "Ronda de 64" },
+    ];
+
+    tarjetas.forEach(tarjeta => {
+      const card = this.crearElemento("div", { clase: "campeonato-resumen__card" });
+      card.appendChild(this.crearElemento("span", { clase: "campeonato-resumen__valor", texto: tarjeta.valor }));
+      card.appendChild(this.crearElemento("span", { clase: "campeonato-resumen__label", texto: tarjeta.label }));
+      contenedor.appendChild(card);
+    });
+  },
+
+  renderCampeonatoGrupos(campeonato, contenedorId, paisPorId) {
+    const contenedor = this.obtenerElemento(contenedorId);
+    if (!contenedor) return;
+    contenedor.innerHTML = "";
+
+    const grid = this.crearElemento("div", { clase: "campeonato-grupos" });
+
+    campeonato.grupos.forEach(grupo => {
+      const card = this.crearElemento("article", { clase: "campeonato-grupo" });
+      const cabecera = this.crearElemento("header", { clase: "campeonato-grupo__cabecera" });
+      cabecera.appendChild(this.crearElemento("h2", {
+        texto: `GRUPO ${window.Campeonato.letraGrupo(grupo.id)}`,
+      }));
+      cabecera.appendChild(this.crearElemento("span", {
+        clase: "campeonato-grupo__meta",
+        texto: `${grupo.participantes.length} países · 2 batallas`,
+      }));
+      card.appendChild(cabecera);
+
+      grupo.batallas.forEach(batalla => {
+        const bloque = this.crearElemento("section", { clase: "campeonato-batalla" });
+        const titulo = this.crearElemento("div", { clase: "campeonato-batalla__titulo" });
+        titulo.appendChild(this.crearElemento("strong", {
+          texto: `Batalla ${batalla.numero} · ${batalla.participantes.length} países`,
+        }));
+        titulo.appendChild(this.crearEtiquetaCampeonato(
+          batalla.estado === "completada" ? "COMPLETADA" : "PENDIENTE",
+          batalla.estado === "completada" ? "ok" : "pendiente"
+        ));
+        bloque.appendChild(titulo);
+
+        const participantes = this.crearElemento("div", { clase: "campeonato-batalla__participantes" });
+        batalla.participantes.forEach(id => {
+          participantes.appendChild(this.crearPaisCampeonato(id, paisPorId, { clase: "campeonato-pais--mini" }));
+        });
+        bloque.appendChild(participantes);
+
+        if (batalla.resultado) {
+          const podio = this.crearElemento("div", { clase: "campeonato-podio" });
+          const filas = [
+            { id: batalla.resultado.ganador, etiqueta: "QUALIFIED", tipo: "ok", texto: "1º · Ganador" },
+            { id: batalla.resultado.segundo, etiqueta: "QUALIFIED", tipo: "ok", texto: "2º · Penúltimo eliminado" },
+            { id: batalla.resultado.tercero, etiqueta: "PRELIMINARY ROUND", tipo: "preliminar", texto: "3º · Antepenúltimo eliminado" },
+          ];
+          filas.forEach(fila => {
+            const item = this.crearElemento("div", { clase: "campeonato-podio__fila" });
+            item.appendChild(this.crearElemento("span", { clase: "campeonato-podio__puesto", texto: fila.texto }));
+            item.appendChild(this.crearPaisCampeonato(fila.id, paisPorId, {
+              etiqueta: fila.etiqueta,
+              tipoEtiqueta: fila.tipo,
+            }));
+            podio.appendChild(item);
+          });
+          bloque.appendChild(podio);
+
+          const orden = batalla.resultado.clasificacion
+            .map((id, indice) => `${indice + 1}. ${(paisPorId(id) || {}).name || id}`)
+            .join(" · ");
+          bloque.appendChild(this.crearElemento("p", {
+            clase: "campeonato-batalla__orden",
+            texto: `Orden de clasificación: ${orden}`,
+          }));
+          bloque.appendChild(this.crearElemento("p", {
+            clase: "campeonato-batalla__tiempo",
+            texto: `Duración: ${this.formatearTiempo(batalla.resultado.duracion)}`,
+          }));
+        } else {
+          bloque.appendChild(this.crearElemento("p", {
+            clase: "campeonato-batalla__pendiente",
+            texto: "Pulsa ▶ para disputar esta batalla.",
+          }));
+        }
+
+        card.appendChild(bloque);
+      });
+
+      grid.appendChild(card);
+    });
+
+    contenedor.appendChild(grid);
+  },
+
+  renderCampeonatoPreliminar(campeonato, contenedorId, paisPorId) {
+    const contenedor = this.obtenerElemento(contenedorId);
+    if (!contenedor) return;
+    contenedor.innerHTML = "";
+
+    const preliminar = campeonato.preliminar;
+    if (preliminar.enfrentamientos.length === 0) {
+      contenedor.appendChild(this.crearElemento("p", {
+        clase: "campeonato-vacio",
+        texto: "La preliminar se genera al completar las 26 batallas de clasificación. Los 26 terceros clasificados disputarán 13 duelos.",
+      }));
+      return;
+    }
+
+    contenedor.appendChild(this.crearElemento("h2", {
+      clase: "campeonato-subtitulo",
+      texto: "PRELIMINARY ROUND · 26 países, 13 duelos",
+    }));
+
+    const lista = this.crearElemento("div", { clase: "campeonato-duelos" });
+    preliminar.enfrentamientos.forEach(enfrentamiento => {
+      const card = this.crearElemento("article", { clase: "campeonato-duelo" });
+      const cabecera = this.crearElemento("div", { clase: "campeonato-duelo__cabecera" });
+      cabecera.appendChild(this.crearElemento("strong", { texto: enfrentamiento.id }));
+      cabecera.appendChild(this.crearEtiquetaCampeonato(
+        enfrentamiento.estado === "completada" ? "PRELIMINARY ROUND" : "PENDIENTE",
+        enfrentamiento.estado === "completada" ? "preliminar" : "pendiente"
+      ));
+      card.appendChild(cabecera);
+
+      const paises = this.crearElemento("div", { clase: "campeonato-duelo__paises" });
+      paises.appendChild(this.crearPaisCampeonato(enfrentamiento.paisA, paisPorId, {
+        etiqueta: enfrentamiento.resultado && enfrentamiento.resultado.ganador === enfrentamiento.paisA ? "QUALIFIED" : "",
+        tipoEtiqueta: "ok",
+      }));
+      paises.appendChild(this.crearElemento("span", { clase: "campeonato-duelo__vs", texto: "VS" }));
+      paises.appendChild(this.crearPaisCampeonato(enfrentamiento.paisB, paisPorId, {
+        etiqueta: enfrentamiento.resultado && enfrentamiento.resultado.ganador === enfrentamiento.paisB ? "QUALIFIED" : "",
+        tipoEtiqueta: "ok",
+      }));
+      card.appendChild(paises);
+
+      if (enfrentamiento.resultado) {
+        const ganador = (paisPorId(enfrentamiento.resultado.ganador) || {}).name || enfrentamiento.resultado.ganador;
+        card.appendChild(this.crearElemento("p", {
+          clase: "campeonato-duelo__resultado",
+          texto: `Gana ${ganador} · ${this.formatearTiempo(enfrentamiento.resultado.duracion)}`,
+        }));
+      }
+      lista.appendChild(card);
+    });
+    contenedor.appendChild(lista);
+
+    if (preliminar.ranking.length > 0) {
+      contenedor.appendChild(this.crearElemento("h2", {
+        clase: "campeonato-subtitulo",
+        texto: "Ranking de tiempos · 11 directos y 2 a repesca",
+      }));
+      const tabla = this.crearElemento("table", { clase: "tabla campeonato-ranking" });
+      const thead = document.createElement("thead");
+      thead.innerHTML = "<tr><th>#</th><th>País</th><th>Tiempo</th><th>Estado</th></tr>";
+      tabla.appendChild(thead);
+      const tbody = document.createElement("tbody");
+      preliminar.ranking.forEach(item => {
+        const fila = document.createElement("tr");
+        if (item.posicion <= 11) fila.className = "pos-1";
+        fila.appendChild(this.crearElemento("td", { texto: item.posicion }));
+        const celdaPais = document.createElement("td");
+        celdaPais.appendChild(this.crearPaisCampeonato(item.id, paisPorId));
+        fila.appendChild(celdaPais);
+        fila.appendChild(this.crearElemento("td", { clase: "campeonato-tiempo", texto: this.formatearTiempo(item.tiempo) }));
+        const celdaEstado = document.createElement("td");
+        celdaEstado.appendChild(this.crearEtiquetaCampeonato(
+          item.posicion <= 11 ? "QUALIFIED" : "REPECHAGE BATTLE",
+          item.posicion <= 11 ? "ok" : "repesca"
+        ));
+        fila.appendChild(celdaEstado);
+        tbody.appendChild(fila);
+      });
+      tabla.appendChild(tbody);
+      contenedor.appendChild(tabla);
+    }
+  },
+
+  renderCampeonatoRepesca(campeonato, contenedorId, paisPorId) {
+    const contenedor = this.obtenerElemento(contenedorId);
+    if (!contenedor) return;
+    contenedor.innerHTML = "";
+
+    const repesca = campeonato.preliminar.repesca;
+    if (!repesca.paisA || !repesca.paisB) {
+      contenedor.appendChild(this.crearElemento("p", {
+        clase: "campeonato-vacio",
+        texto: "La repesca se genera cuando terminan los 13 duelos preliminares. Los 2 países con mayor tiempo de victoria disputan la última plaza.",
+      }));
+      return;
+    }
+
+    const card = this.crearElemento("article", { clase: "campeonato-repesca-card" });
+    card.appendChild(this.crearEtiquetaCampeonato("REPECHAGE BATTLE", "repesca"));
+    const paises = this.crearElemento("div", { clase: "campeonato-duelo__paises" });
+    paises.appendChild(this.crearPaisCampeonato(repesca.paisA, paisPorId));
+    paises.appendChild(this.crearElemento("span", { clase: "campeonato-duelo__vs", texto: "VS" }));
+    paises.appendChild(this.crearPaisCampeonato(repesca.paisB, paisPorId));
+    card.appendChild(paises);
+
+    if (repesca.resultado) {
+      const ganador = (paisPorId(repesca.resultado.ganador) || {}).name || repesca.resultado.ganador;
+      card.appendChild(this.crearElemento("p", {
+        clase: "campeonato-duelo__resultado",
+        texto: `Gana ${ganador} · ${this.formatearTiempo(repesca.resultado.duracion)} · última plaza QUALIFIED`,
+      }));
+    } else {
+      card.appendChild(this.crearElemento("p", {
+        clase: "campeonato-batalla__pendiente",
+        texto: "Pulsa ▶ para disputar la repesca.",
+      }));
+    }
+    contenedor.appendChild(card);
+  },
+
+  renderCampeonatoRonda64(campeonato, contenedorId, paisPorId) {
+    const contenedor = this.obtenerElemento(contenedorId);
+    if (!contenedor) return;
+    contenedor.innerHTML = "";
+
+    const ronda = campeonato.ronda64;
+    if (!ronda.clasificados || ronda.clasificados.length === 0) {
+      contenedor.appendChild(this.crearElemento("p", {
+        clase: "campeonato-vacio",
+        texto: "La ronda de 64 se genera al terminar la repesca: 52 directos de clasificación + 11 directos de la preliminar + 1 ganador de la repesca.",
+      }));
+      return;
+    }
+
+    contenedor.appendChild(this.crearElemento("h2", {
+      clase: "campeonato-subtitulo",
+      texto: `ROUND OF 64 · ${ronda.clasificados.length} países únicos`,
+    }));
+
+    const secciones = [
+      { titulo: `52 directos de clasificación`, ids: ronda.directosClasificacion },
+      { titulo: `11 directos de la preliminar`, ids: ronda.directosPreliminar },
+      { titulo: `1 ganador de la repesca`, ids: [ronda.repescaGanador] },
+    ];
+
+    secciones.forEach(seccion => {
+      const bloque = this.crearElemento("section", { clase: "campeonato-ronda64__bloque" });
+      bloque.appendChild(this.crearElemento("h3", { clase: "campeonato-ronda64__titulo", texto: seccion.titulo }));
+      const grid = this.crearElemento("div", { clase: "campeonato-ronda64__grid" });
+      seccion.ids.filter(Boolean).forEach(id => {
+        grid.appendChild(this.crearPaisCampeonato(id, paisPorId, {
+          etiqueta: "QUALIFIED",
+          tipoEtiqueta: "ok",
+        }));
+      });
+      bloque.appendChild(grid);
+      contenedor.appendChild(bloque);
+    });
   },
 
   // ---------- Historial ----------
@@ -610,9 +1093,9 @@ const UI = {
       return;
     }
 
+    const etiquetas = this.ETIQUETAS_CAMPEONATO;
     const fragmento = document.createDocumentFragment();
 
-    // Mostrar los más recientes primero
     [...historial].reverse().forEach(b => {
       const item = document.createElement("div");
       item.className = "historial-item";
@@ -621,28 +1104,40 @@ const UI = {
       info.className = "historial-info";
 
       const lineaNombres = document.createElement("div");
-      const ganoA = b.ganador === 'A';
-      const ganoB = b.ganador === 'B';
-      const esEmpate = b.ganador === null;
+      const nombres = Array.isArray(b.nombres) && b.nombres.length > 0
+        ? b.nombres
+        : [b.municipioA ? b.municipioA.nombre : "—", b.municipioB ? b.municipioB.nombre : "—"];
+      const ids = Array.isArray(b.participantes) ? b.participantes : null;
+      const ganadorId = ids
+        ? b.ganador
+        : b.ganador === "A"
+          ? b.municipioA && b.municipioA.id
+          : b.ganador === "B"
+            ? b.municipioB && b.municipioB.id
+            : null;
 
-      const spanA = document.createElement("span");
-      spanA.textContent = b.municipioA ? b.municipioA.nombre : "—";
-      if (ganoA) spanA.className = "ganador-n";
-      lineaNombres.appendChild(spanA);
-
-      const separador = document.createElement("span");
-      separador.textContent = " — ";
-      separador.style.color = "var(--text-muted)";
-      lineaNombres.appendChild(separador);
-
-      const spanB = document.createElement("span");
-      spanB.textContent = b.municipioB ? b.municipioB.nombre : "—";
-      if (ganoB) spanB.className = "ganador-n";
-      lineaNombres.appendChild(spanB);
+      nombres.forEach((nombre, indice) => {
+        if (indice > 0) {
+          const separador = document.createElement("span");
+          separador.textContent = " — ";
+          separador.style.color = "var(--text-muted)";
+          lineaNombres.appendChild(separador);
+        }
+        const span = document.createElement("span");
+        span.textContent = nombre || "—";
+        if (ids) {
+          if (String(ids[indice]) === String(ganadorId)) span.className = "ganador-n";
+        } else if (
+          (b.ganador === "A" && indice === 0) ||
+          (b.ganador === "B" && indice === 1)
+        ) {
+          span.className = "ganador-n";
+        }
+        lineaNombres.appendChild(span);
+      });
 
       info.appendChild(lineaNombres);
 
-      // Fecha y provincias
       let fechaTexto = "—";
       try {
         const fechaObj = new Date(b.fecha || b.semilla);
@@ -657,36 +1152,28 @@ const UI = {
       lineaMeta.style.fontSize = "0.75rem";
       lineaMeta.style.color = "var(--text-muted)";
       lineaMeta.style.marginTop = "4px";
-      lineaMeta.innerHTML =
-        this.escapeHtml(this.normalizarProvincia(b.municipioA || {})) +
-        " vs " +
-        this.escapeHtml(this.normalizarProvincia(b.municipioB || {})) +
-        " • " +
-        this.escapeHtml(fechaTexto);
+      lineaMeta.textContent = [b.descripcion || b.fase, fechaTexto].filter(Boolean).join(" • ");
 
       if (Number.isFinite(b.duracion)) {
-        const segundos = Math.floor(b.duracion);
-        const duracion = `${Math.floor(segundos / 60)}:${String(segundos % 60).padStart(2, "0")}`;
-        const hp = b.ganador === "A" ? b.vidaFinalA : b.ganador === "B" ? b.vidaFinalB : null;
-        lineaMeta.appendChild(document.createTextNode(` • ${duracion} · ${hp} HP restantes`));
-      }
-
-      if (b.sorpresa) {
-        const sorpresaSpan = document.createElement("span");
-        sorpresaSpan.style.color = "var(--accent)";
-        sorpresaSpan.style.fontWeight = "700";
-        sorpresaSpan.textContent = " ¡SORPRESA!";
-        lineaMeta.appendChild(sorpresaSpan);
+        lineaMeta.appendChild(document.createTextNode(` • ${this.formatearTiempo(b.duracion)}`));
       }
 
       info.appendChild(lineaMeta);
       item.appendChild(info);
 
-      const episodioDiv = document.createElement("div");
-      episodioDiv.style.fontSize = "0.8rem";
-      episodioDiv.style.color = "var(--text-muted)";
-      episodioDiv.textContent = "Episodio " + (b.episodio || "");
-      item.appendChild(episodioDiv);
+      if (b.etiqueta) {
+        const etiqueta = this.crearEtiquetaCampeonato(
+          b.etiqueta,
+          b.fase === "preliminar" ? "preliminar" : b.fase === "repesca" ? "repesca" : "ok"
+        );
+        item.appendChild(etiqueta);
+      } else if (b.episodio) {
+        const episodioDiv = document.createElement("div");
+        episodioDiv.style.fontSize = "0.8rem";
+        episodioDiv.style.color = "var(--text-muted)";
+        episodioDiv.textContent = "Episodio " + b.episodio;
+        item.appendChild(episodioDiv);
+      }
 
       fragmento.appendChild(item);
     });
@@ -703,7 +1190,7 @@ const UI = {
     contenedor.innerHTML = "";
 
     const tarjetas = [
-      { label: "Municipios", valor: stats.totalMunicipios },
+      { label: "Países", valor: stats.totalMunicipios },
       { label: "Partidos disputados", valor: stats.totalPartidos },
       { label: "Victorias", valor: stats.totalVictorias },
       { label: "Empates", valor: stats.totalEmpates },
@@ -761,7 +1248,7 @@ const UI = {
     const colores = {
       error: "var(--perdedor)",
       ok: "var(--verde)",
-      info: "var(--text-muted)",
+      info: "var(--info)",
     };
     el.style.color = colores[tipo] || colores.info;
   },

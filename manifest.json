@@ -2,14 +2,14 @@
   "id": "./",
   "name": "España en Guerra",
   "short_name": "España en Guerra",
-  "description": "Simula batallas físicas de supervivencia entre municipios españoles.",
+  "description": "KING OF THE WORLD: 195 países, 13 grupos, preliminar, repesca y ronda de 64.",
   "lang": "es",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#111827",
-  "theme_color": "#131720",
+  "background_color": "#080A0F",
+  "theme_color": "#121722",
   "icons": [
     {
       "src": "icons/icon-192.png",

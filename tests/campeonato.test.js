@@ -1,0 +1,300 @@
+"use strict";
+
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const test = require("node:test");
+const vm = require("node:vm");
+const BattleSimulation = require("../js/simulation.js");
+
+function crearContexto() {
+  const context = vm.createContext({ window: {}, console });
+  vm.runInContext(
+    fs.readFileSync(path.join(__dirname, "..", "data", "paises.js"), "utf8"),
+    context,
+    { filename: "paises.js" }
+  );
+  vm.runInContext(
+    fs.readFileSync(path.join(__dirname, "..", "js", "campeonato.js"), "utf8"),
+    context,
+    { filename: "campeonato.js" }
+  );
+  // campeonato.js se publica en window cuando existe (contexto de navegador).
+  context.Campeonato = context.window.Campeonato;
+  return context;
+}
+
+function cargarStorage(almacenInicial = null, clave = "espanaenguerra_v5") {
+  let valor = almacenInicial;
+  const localStorage = {
+    getItem(nombre) {
+      return nombre === clave ? valor : null;
+    },
+    setItem(nombre, contenido) {
+      if (nombre === clave) valor = contenido;
+    },
+    removeItem(nombre) {
+      if (nombre === clave) valor = null;
+    },
+  };
+  const context = vm.createContext({ window: {}, console, localStorage });
+  vm.runInContext(
+    fs.readFileSync(path.join(__dirname, "..", "js", "storage.js"), "utf8"),
+    context,
+    { filename: "storage.js" }
+  );
+  return { context, localStorage };
+}
+
+function jugarCampeonato(context, campeonato, semillaBase = 1000) {
+  const Campeonato = context.Campeonato;
+  let combates = 0;
+
+  while (combates < 200) {
+    const descriptor = Campeonato.obtenerSiguienteBatalla(campeonato);
+    if (!descriptor) break;
+
+    const ids = descriptor.participantes.map(String);
+    const semilla = semillaBase + combates;
+    const simulacion = BattleSimulation.create(semilla, {
+      bodyCount: Math.max(2, Math.min(8, ids.length)),
+    });
+    const resultado = simulacion.runToEnd();
+
+    if (descriptor.tipo === "clasificacion") {
+      Campeonato.registrarResultado(campeonato, descriptor, {
+        clasificacion: resultado.classification.map(indice => String(ids[indice])),
+        eliminaciones: resultado.eliminationOrder.map(indice => String(ids[indice])),
+        duracion: resultado.duration,
+        semilla,
+        motivoFinal: resultado.reason,
+      });
+    } else {
+      const indiceGanador = Number.isInteger(resultado.winnerIndex)
+        ? resultado.winnerIndex
+        : resultado.winner === "A" ? 0 : 1;
+      Campeonato.registrarResultado(campeonato, descriptor, {
+        ganador: String(ids[indiceGanador]),
+        perdedor: String(ids[indiceGanador === 0 ? 1 : 0]),
+        duracion: resultado.duration,
+        semilla,
+        motivoFinal: resultado.reason,
+      });
+    }
+    combates += 1;
+  }
+
+  return combates;
+}
+
+test("crear reparte 195 países en 13 grupos de 15 con batallas de 8 y 7", () => {
+  const context = crearContexto();
+  const paises = context.window.PAISES_MUESTRA;
+  const campeonato = context.Campeonato.crear(paises, { semilla: 424242 });
+
+  assert.equal(campeonato.grupos.length, 13);
+  const ids = [];
+  for (const grupo of campeonato.grupos) {
+    assert.equal(grupo.participantes.length, 15);
+    assert.equal(new Set(grupo.participantes).size, 15);
+    assert.equal(grupo.batallas.length, 2);
+    assert.equal(grupo.batallas[0].participantes.length, 8);
+    assert.equal(grupo.batallas[1].participantes.length, 7);
+    ids.push(...grupo.participantes);
+  }
+  assert.equal(ids.length, 195);
+  assert.equal(new Set(ids).size, 195);
+  assert.equal(campeonato.fase, context.Campeonato.FASES.CLASIFICACION);
+  assert.ok(campeonato.grupos.every(grupo =>
+    grupo.batallas.every(batalla => !batalla.resultado && batalla.estado === "pendiente")
+  ));
+});
+
+test("crear es determinista con la misma semilla y rechaza catálogos incompletos", () => {
+  const context = crearContexto();
+  const paises = context.window.PAISES_MUESTRA;
+  const a = context.Campeonato.crear(paises, { semilla: 777 });
+  const b = context.Campeonato.crear(paises, { semilla: 777 });
+
+  assert.deepEqual(
+    a.grupos.map(grupo => grupo.participantes),
+    b.grupos.map(grupo => grupo.participantes)
+  );
+  assert.throws(() => context.Campeonato.crear(paises.slice(0, 194)), /195 países/);
+});
+
+test("un campeonato completo produce 52 + 26 → 13 → 11 + 1 = 64 únicos", () => {
+  const context = crearContexto();
+  const Campeonato = context.Campeonato;
+  const paises = context.window.PAISES_MUESTRA;
+  const campeonato = Campeonato.crear(paises, { semilla: 2026 });
+
+  const combates = jugarCampeonato(context, campeonato);
+  assert.equal(combates, 40);
+  assert.equal(campeonato.fase, Campeonato.FASES.RONDA_64);
+
+  const validacion = Campeonato.validar(campeonato, paises);
+  assert.equal(validacion.ok, true, validacion.errores.join(" | "));
+  assert.deepEqual({ ...validacion.conteos }, {
+    paises: 195,
+    grupos: 13,
+    batallasClasificacion: 26,
+    batallasClasificacionCompletadas: 26,
+    directosClasificacion: 52,
+    terceros: 26,
+    preliminares: 13,
+    preliminaresCompletados: 13,
+    ganadoresPreliminares: 13,
+    directosPreliminar: 11,
+    repescaCompletada: true,
+    ronda64: 64,
+  });
+
+  const directos = campeonato.grupos.flatMap(grupo =>
+    grupo.batallas.flatMap(batalla => [batalla.resultado.ganador, batalla.resultado.segundo])
+  );
+  const terceros = campeonato.grupos.flatMap(grupo =>
+    grupo.batallas.map(batalla => batalla.resultado.tercero)
+  );
+  const ganadoresPreliminares = campeonato.preliminar.enfrentamientos.map(
+    enfrentamiento => enfrentamiento.resultado.ganador
+  );
+
+  assert.equal(directos.length, 52);
+  assert.equal(new Set(directos).size, 52);
+  assert.equal(terceros.length, 26);
+  assert.equal(new Set(terceros).size, 26);
+  assert.equal(ganadoresPreliminares.length, 13);
+  assert.equal(new Set(ganadoresPreliminares).size, 13);
+
+  const clasificados = campeonato.ronda64.clasificados;
+  assert.equal(clasificados.length, 64);
+  assert.equal(new Set(clasificados).size, 64);
+  assert.equal(campeonato.ronda64.directosClasificacion.length, 52);
+  assert.equal(campeonato.ronda64.directosPreliminar.length, 11);
+  assert.equal(typeof campeonato.ronda64.repescaGanador, "string");
+
+  const directosClasificacion = new Set(directos);
+  const directosPreliminar = new Set(campeonato.preliminar.directos);
+  const ganadorRepesca = campeonato.ronda64.repescaGanador;
+  const repesca = campeonato.preliminar.repesca;
+  const perdedorRepesca = repesca.resultado.perdedor;
+
+  for (const id of clasificados) {
+    const apariciones =
+      (directosClasificacion.has(id) ? 1 : 0) +
+      (directosPreliminar.has(id) ? 1 : 0) +
+      (id === ganadorRepesca ? 1 : 0);
+    assert.equal(apariciones, 1, `${id} debe clasificarse exactamente por una vía`);
+  }
+  assert.ok(!clasificados.includes(perdedorRepesca));
+
+  // Ningún eliminado de la clasificación reaparece en la preliminar.
+  const eliminadosClasificacion = new Set(
+    campeonato.grupos.flatMap(grupo =>
+      grupo.batallas.flatMap(batalla => batalla.resultado.eliminaciones)
+    )
+  );
+  for (const enfrentamiento of campeonato.preliminar.enfrentamientos) {
+    assert.ok(eliminadosClasificacion.has(enfrentamiento.paisA));
+    assert.ok(eliminadosClasificacion.has(enfrentamiento.paisB));
+  }
+});
+
+test("el ranking preliminar ordena por tiempo y manda los 2 más lentos a la repesca", () => {
+  const context = crearContexto();
+  const Campeonato = context.Campeonato;
+  const paises = context.window.PAISES_MUESTRA;
+  const campeonato = Campeonato.crear(paises, { semilla: 9090 });
+
+  jugarCampeonato(context, campeonato);
+
+  const ranking = campeonato.preliminar.ranking;
+  assert.equal(ranking.length, 13);
+  for (let indice = 1; indice < ranking.length; indice += 1) {
+    assert.ok(
+      ranking[indice - 1].tiempo <= ranking[indice].tiempo,
+      "el ranking debe ser ascendente por tiempo"
+    );
+  }
+
+  assert.deepEqual(
+    campeonato.preliminar.directos,
+    ranking.slice(0, 11).map(item => item.id)
+  );
+  assert.equal(campeonato.preliminar.repesca.paisA, ranking[11].id);
+  assert.equal(campeonato.preliminar.repesca.paisB, ranking[12].id);
+  assert.ok([ranking[11].id, ranking[12].id].includes(campeonato.ronda64.repescaGanador));
+});
+
+test("registrar un resultado en una batalla ya completada falla", () => {
+  const context = crearContexto();
+  const Campeonato = context.Campeonato;
+  const paises = context.window.PAISES_MUESTRA;
+  const campeonato = Campeonato.crear(paises, { semilla: 31 });
+  const descriptor = Campeonato.obtenerSiguienteBatalla(campeonato);
+  const ids = descriptor.participantes.map(String);
+
+  Campeonato.registrarResultado(campeonato, descriptor, {
+    clasificacion: ids.slice().reverse(),
+    eliminaciones: ids.slice(1, ids.length - 1),
+    duracion: 12,
+    semilla: 1,
+    motivoFinal: "elimination",
+  });
+
+  assert.throws(
+    () => Campeonato.registrarResultado(campeonato, descriptor, {
+      clasificacion: ids,
+      eliminaciones: ids.slice(1),
+      duracion: 12,
+      semilla: 1,
+    }),
+    /ya está completada/
+  );
+});
+
+test("storage v5 guarda, carga y descarta partidas de versiones anteriores", () => {
+  const context = crearContexto();
+  const Campeonato = context.Campeonato;
+  const paises = context.window.PAISES_MUESTRA;
+  const campeonato = Campeonato.crear(paises, { semilla: 55 });
+
+  // estadoInicial se define en storage.js, así que se carga allí.
+  const storage = cargarStorage();
+  const estadoValido = storage.context.window.estadoInicial(campeonato);
+  assert.equal(storage.context.window.Storage.guardar(estadoValido), true);
+  const recuperado = storage.context.window.Storage.cargar();
+  assert.equal(recuperado.version, 5);
+  assert.equal(recuperado.campeonato.grupos.length, 13);
+  assert.equal(recuperado.partidosTotales, 0);
+
+  const v4 = storage.context.window.Storage;
+  assert.equal(storage.localStorage.getItem("espanaenguerra_v5") != null, true);
+  storage.localStorage.setItem(
+    "espanaenguerra_v5",
+    JSON.stringify({ version: 4, municipios: [] })
+  );
+  assert.equal(v4.cargar(), null);
+});
+
+test("storage v5 rechaza una estructura de campeonato inválida", () => {
+  const context = crearContexto();
+  const Campeonato = context.Campeonato;
+  const paises = context.window.PAISES_MUESTRA;
+  const campeonato = Campeonato.crear(paises, { semilla: 12 });
+  campeonato.grupos.pop();
+
+  const storage = cargarStorage();
+  assert.throws(
+    () => storage.context.window.estadoInicial(campeonato),
+    /13 grupos/
+  );
+
+  const incompleto = Campeonato.crear(paises, { semilla: 12 });
+  incompleto.grupos[0].participantes[0] = incompleto.grupos[1].participantes[0];
+  assert.throws(
+    () => storage.context.window.estadoInicial(incompleto),
+    /duplicado/i
+  );
+});

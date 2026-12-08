@@ -1,94 +1,168 @@
 // ============================================================
-// ESPAÑA EN GUERRA — Persistencia (LocalStorage)
+// ESPAÑA EN GUERRA — Persistencia del campeonato (LocalStorage)
 // ============================================================
 
-const STORAGE_KEY = "espanaenguerra_v3";
-const VERSION = 3;
+const STORAGE_KEY = "espanaenguerra_v5";
+const VERSION = 5;
+const TOTAL_PAISES = 195;
 
-/**
- * Estructura inicial del estado de la competición.
- * Incluye rangos de población y superficie para normalización.
- */
-function estadoInicial(municipios, rangos) {
+function esObjeto(valor) {
+  return Boolean(valor) && typeof valor === "object" && !Array.isArray(valor);
+}
+
+function validarEstructuraCampeonato(campeonato) {
+  if (!esObjeto(campeonato)) {
+    throw new Error("La partida no contiene un campeonato válido.");
+  }
+  if (!Array.isArray(campeonato.grupos) || campeonato.grupos.length !== 13) {
+    throw new Error("El campeonato debe tener 13 grupos.");
+  }
+
+  const ids = new Set();
+  campeonato.grupos.forEach((grupo, indiceGrupo) => {
+    if (!esObjeto(grupo) || !Array.isArray(grupo.participantes)) {
+      throw new Error(`El grupo ${indiceGrupo + 1} no es válido.`);
+    }
+    if (grupo.participantes.length !== 15) {
+      throw new Error(`El grupo ${indiceGrupo + 1} debe tener 15 países.`);
+    }
+    grupo.participantes.forEach(id => {
+      const clave = String(id);
+      if (!clave.trim() || ids.has(clave)) {
+        throw new Error(`El país ${clave} está duplicado o no es válido.`);
+      }
+      ids.add(clave);
+    });
+    if (!Array.isArray(grupo.batallas) || grupo.batallas.length !== 2) {
+      throw new Error(`El grupo ${indiceGrupo + 1} debe tener 2 batallas.`);
+    }
+    grupo.batallas.forEach((batalla, indiceBatalla) => {
+      if (!esObjeto(batalla) || !Array.isArray(batalla.participantes)) {
+        throw new Error(`La batalla ${indiceBatalla + 1} del grupo ${indiceGrupo + 1} no es válida.`);
+      }
+      const esperados = indiceBatalla === 0 ? 8 : 7;
+      if (batalla.participantes.length !== esperados) {
+        throw new Error(`La batalla ${batalla.id || indiceBatalla + 1} debe tener ${esperados} países.`);
+      }
+      const participantes = new Set(batalla.participantes.map(String));
+      if (participantes.size !== batalla.participantes.length) {
+        throw new Error(`La batalla ${batalla.id || indiceBatalla + 1} contiene países duplicados.`);
+      }
+    });
+  });
+
+  if (ids.size !== TOTAL_PAISES) {
+    throw new Error(`El campeonato debe contener ${TOTAL_PAISES} países y contiene ${ids.size}.`);
+  }
+  if (!esObjeto(campeonato.preliminar) || !Array.isArray(campeonato.preliminar.enfrentamientos)) {
+    throw new Error("La fase preliminar del campeonato no es válida.");
+  }
+  if (!esObjeto(campeonato.ronda64)) {
+    throw new Error("La ronda de 64 del campeonato no es válida.");
+  }
+
+  return campeonato;
+}
+
+function estadoInicial(campeonato) {
   return {
     version: VERSION,
-    episodio: 1,
-    batallaEnEpisodio: 1,
-    partidosTotales: 0,
-    rangos: rangos,
-    municipios: municipios.map(m => ({
-      id: m.id,
-      nombre: m.name,
-      provincia: m.province,
-      comunidad: m.autonomousCommunity,
-      poblacion: m.population,
-      superficie: m.surface,
-      populationYear: m.populationYear,
-      populationSource: m.populationSource,
-      surfaceSource: m.surfaceSource,
-      image: m.image,
-      imageCredit: m.imageCredit,
-      imageLicense: m.imageLicense,
-      imageSource: m.imageSource,
-      provisional: m.provisional,
-      partidosJugados: 0,
-      victorias: 0,
-      empates: 0,
-      derrotas: 0,
-      puntos: 0,
-    })),
+    campeonato: validarEstructuraCampeonato(campeonato),
     historial: [],
     ultimaBatalla: null,
+    partidosTotales: 0,
     pantallaBatallaLimpiada: false,
+    introVista: false,
     configuracion: {
       evitarRepetidosConsecutivos: true,
     },
+    creado: new Date().toISOString(),
   };
+}
+
+function prepararPartidaImportada(estado) {
+  if (!esObjeto(estado)) {
+    throw new Error("El archivo no contiene una partida válida.");
+  }
+  if (estado.version !== VERSION) {
+    throw new Error(`Versión de partida no compatible (se esperaba ${VERSION}).`);
+  }
+
+  validarEstructuraCampeonato(estado.campeonato);
+
+  if (!Array.isArray(estado.historial)) {
+    throw new Error("El historial de la partida no es válido.");
+  }
+  if (estado.historial.some(item => !esObjeto(item))) {
+    throw new Error("El historial contiene resultados no válidos.");
+  }
+
+  estado.partidosTotales = estado.partidosTotales == null
+    ? estado.historial.length
+    : Number(estado.partidosTotales);
+  if (!Number.isSafeInteger(estado.partidosTotales) || estado.partidosTotales < 0) {
+    throw new Error("El total de partidos no es válido.");
+  }
+
+  if (estado.ultimaBatalla != null && !esObjeto(estado.ultimaBatalla)) {
+    throw new Error("El último resultado de la partida no es válido.");
+  }
+  if (!esObjeto(estado.configuracion)) estado.configuracion = {};
+  if (typeof estado.configuracion.evitarRepetidosConsecutivos !== "boolean") {
+    estado.configuracion.evitarRepetidosConsecutivos = true;
+  }
+  if (typeof estado.pantallaBatallaLimpiada !== "boolean") {
+    estado.pantallaBatallaLimpiada = false;
+  }
+  if (typeof estado.introVista !== "boolean") {
+    estado.introVista = Boolean(estado.partidosTotales > 0);
+  }
+
+  return estado;
 }
 
 const Storage = {
   /**
-   * Carga el estado desde LocalStorage. Si no existe o está corrupto,
-   * devuelve null para que el llamante cree uno nuevo.
+   * Carga el estado desde LocalStorage. Las partidas de versiones anteriores
+   * se descartan porque la liga permanente se sustituyó por el campeonato.
    */
   cargar() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return null;
       const estado = JSON.parse(raw);
-      if (!estado || estado.version !== VERSION) return null;
+      if (!esObjeto(estado) || estado.version !== VERSION) return null;
+      validarEstructuraCampeonato(estado.campeonato);
+      if (!Array.isArray(estado.historial)) return null;
       return estado;
-    } catch (e) {
-      console.warn("[Storage] Error al leer LocalStorage:", e);
+    } catch (error) {
+      console.warn("[Storage] Error al leer LocalStorage:", error);
       return null;
     }
   },
 
-  /**
-   * Guarda el estado completo en LocalStorage.
-   */
   guardar(estado) {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(estado));
       return true;
-    } catch (e) {
-      console.warn("[Storage] No se pudo guardar en LocalStorage:", e);
+    } catch (error) {
+      console.warn("[Storage] No se pudo guardar en LocalStorage:", error);
       return false;
     }
   },
 
-  /**
-   * Reinicia el estado borrando LocalStorage.
-   */
   reiniciar() {
     try {
       localStorage.removeItem(STORAGE_KEY);
-    } catch (e) {
-      console.warn("[Storage] No se pudo reiniciar LocalStorage:", e);
+    } catch (error) {
+      console.warn("[Storage] No se pudo reiniciar LocalStorage:", error);
     }
   },
+
+  prepararPartidaImportada,
 };
 
 window.Storage = Storage;
 window.estadoInicial = estadoInicial;
 window.STORAGE_KEY = STORAGE_KEY;
+window.CAMPEONATO_STORAGE_VERSION = VERSION;

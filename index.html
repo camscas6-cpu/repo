@@ -2,15 +2,16 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>ESPAÑA EN GUERRA — Todos los municipios tienen algo que demostrar</title>
-  <meta name="description" content="Simula batallas físicas de supervivencia entre municipios españoles." />
-  <meta name="theme-color" content="#131720" />
+  <meta name="description" content="Simula batallas físicas de supervivencia entre países de todo el mundo." />
+  <meta name="theme-color" content="#080A0F" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="España en Guerra" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <link rel="manifest" href="manifest.json" />
+  <link rel="preload" href="assets/pueblos-league.png" as="image" />
   <link rel="icon" href="icons/icon-192.png" type="image/png" />
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
   <link rel="stylesheet" href="css/style.css" />
@@ -19,22 +20,17 @@
   <div class="app">
     <!-- Navegación principal -->
     <nav class="navbar">
-      <div class="marca">
-        <div class="logo">ESPAÑA EN GUERRA</div>
-        <div class="episodio-info">
-          <span class="episodio" id="episodio">Episodio <span id="episodio-num">1</span></span>
-          <span class="batalla-progreso" id="batalla-progreso">Batalla 1/3</span>
-        </div>
-      </div>
+      <img class="navbar__emblema" src="assets/pueblos-league.png" alt="" aria-hidden="true" draggable="false" />
+      <div class="marca"></div>
       <div class="nav-desplegable">
-        <button class="btn-iniciar" id="btn-iniciar" type="button" aria-label="Iniciar nueva batalla" aria-busy="false">
+        <button class="btn-iniciar" id="btn-iniciar" type="button" aria-label="Start new battle" aria-busy="false">
           <span aria-hidden="true">▶</span>
         </button>
         <button class="btn-menu" id="btn-menu" title="Menú">☰</button>
         <div class="menu-lista" id="menu-lista">
           <button class="nav-btn active" data-section="batalla">Batalla</button>
-          <button class="nav-btn" data-section="clasificacion">Clasificación</button>
-          <button class="nav-btn" data-section="municipios">Municipios</button>
+          <button class="nav-btn" data-section="campeonato">Campeonato</button>
+          <button class="nav-btn" data-section="municipios">Países</button>
           <button class="nav-btn" data-section="historial">Historial</button>
           <button class="nav-btn" data-section="estadisticas">Estadísticas</button>
           <button class="nav-btn" data-section="configuracion">Configuración</button>
@@ -45,84 +41,93 @@
     <!-- Pantalla: Batalla -->
     <section id="sec-batalla" class="section active pantalla-batalla">
       <main class="batalla-central">
+        <div class="arena-multitud oculto" id="arena-participantes">
+          <div class="arena-multitud__cabecera">
+            <span class="arena-multitud__etiqueta" id="arena-multitud-etiqueta">EPISODE</span>
+            <span class="arena-tiempo" id="arena-tiempo-multitud">00:00</span>
+          </div>
+          <div class="arena-multitud__lista" id="arena-participantes-lista"></div>
+        </div>
+
         <div class="arena-enfrentamiento" id="arena-enfrentamiento">
           <article class="arena-participante equipo-a" id="card-a">
             <div class="arena-escudo-contenedor" id="imagen-a">
               <img class="arena-escudo" alt="" />
-              <span class="arena-escudo-placeholder" aria-hidden="true">A</span>
+              <span class="arena-escudo-placeholder" aria-hidden="true">-</span>
             </div>
-            <h2 class="arena-nombre" id="nombre-a">Municipio A</h2>
+            <h2 class="arena-nombre" id="nombre-a">-</h2>
             <span class="arena-ubicacion" id="ubicacion-a"></span>
             <span class="arena-vida-texto" id="vida-texto-a">100 HP</span>
+            <div class="arena-vida" id="vida-barra-a" role="progressbar" aria-label="Country A health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+              <div class="arena-vida-relleno" id="vida-relleno-a"></div>
+            </div>
             <span class="arena-estado" id="estado-a"></span>
           </article>
 
-          <div class="arena-vs" aria-label="Enfrentamiento">
+          <div class="arena-vs" aria-label="Matchup">
             <span>VS</span>
-            <div class="arena-tiempo" id="arena-tiempo" aria-label="Tiempo de batalla">00:00</div>
+            <div class="arena-tiempo" id="arena-tiempo" aria-label="Battle time">00:00</div>
           </div>
 
           <article class="arena-participante equipo-b" id="card-b">
             <div class="arena-escudo-contenedor" id="imagen-b">
               <img class="arena-escudo" alt="" />
-              <span class="arena-escudo-placeholder" aria-hidden="true">B</span>
+              <span class="arena-escudo-placeholder" aria-hidden="true">-</span>
             </div>
-            <h2 class="arena-nombre" id="nombre-b">Municipio B</h2>
+            <h2 class="arena-nombre" id="nombre-b">-</h2>
             <span class="arena-ubicacion" id="ubicacion-b"></span>
             <span class="arena-vida-texto" id="vida-texto-b">100 HP</span>
+            <div class="arena-vida" id="vida-barra-b" role="progressbar" aria-label="Country B health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+              <div class="arena-vida-relleno" id="vida-relleno-b"></div>
+            </div>
             <span class="arena-estado" id="estado-b"></span>
           </article>
         </div>
 
         <div class="arena-contenedor">
-          <canvas id="arena-canvas" aria-label="Arena circular con escudos, dos pinchos, un aspa giratoria y una curación">
-            Tu navegador no admite canvas.
+          <canvas id="arena-canvas" aria-label="Circular arena with flags, one spike, a rotating blade and a healing pickup">
+            Your browser does not support canvas.
           </canvas>
-          <div class="arena-vida sr-only" id="vida-barra-a" role="progressbar" aria-label="Vida de municipio A" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
-            <div class="arena-vida-relleno" id="vida-relleno-a"></div>
-          </div>
-          <div class="arena-vida sr-only" id="vida-barra-b" role="progressbar" aria-label="Vida de municipio B" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
-            <div class="arena-vida-relleno" id="vida-relleno-b"></div>
-          </div>
-          <div class="arena-resultado" id="arena-result" role="status" aria-live="polite">
-            ARENA PREPARADA
-          </div>
+          <img class="arena-cuenta-atras" id="arena-cuenta-atras" alt="" aria-hidden="true" />
         </div>
 
         <div class="arena-evento" id="arena-evento" role="status" aria-live="polite">
-          Pulsa ▶ para sortear municipios y comenzar.
+          Press ▶ to draw countries and begin.
         </div>
 
-        <div class="arena-leyenda" aria-label="Elementos de la arena">
-          <span><i class="leyenda-pinchos"></i>2 pinchos</span>
-          <span><i class="leyenda-hojas"></i>1 aspa</span>
-          <span><i class="leyenda-curacion"></i>Curación</span>
-          <span><i class="leyenda-aceleracion"></i>Aceleración</span>
+        <div class="arena-leyenda" aria-label="Arena elements">
+          <span><i class="leyenda-pinchos"></i>Spikes</span>
+          <span><i class="leyenda-hojas"></i>Blade</span>
+          <span><i class="leyenda-curacion"></i>Healing</span>
+          <span><i class="leyenda-aceleracion"></i>Speed boost</span>
         </div>
       </main>
     </section>
 
-    <!-- Pantalla: Clasificación -->
-    <section id="sec-clasificacion" class="section">
+    <!-- Pantalla: Campeonato -->
+    <section id="sec-campeonato" class="section">
       <header class="seccion-header">
-        <h1>CLASIFICACIÓN</h1>
-        <div class="filtros-clasificacion">
-          <button class="filtro active" data-scope="nacional">Nacional</button>
-          <button class="filtro" data-scope="comunidad">Comunidad</button>
-          <button class="filtro" data-scope="provincia">Provincia</button>
+        <h1>KING OF THE WORLD <span class="clasificacion-grabacion-etiqueta">CAMPEONATO</span></h1>
+        <div class="filtros-clasificacion campeonato-tabs" role="tablist" aria-label="Fases del campeonato">
+          <button class="filtro active" data-campeonato-tab="grupos" role="tab" aria-selected="true">Grupos</button>
+          <button class="filtro" data-campeonato-tab="preliminar" role="tab" aria-selected="false">Preliminar</button>
+          <button class="filtro" data-campeonato-tab="repesca" role="tab" aria-selected="false">Repesca</button>
+          <button class="filtro" data-campeonato-tab="ronda64" role="tab" aria-selected="false">Ronda de 64</button>
         </div>
       </header>
-      <div class="clasificacion-tabla" id="clasificacion-contenido">
-        <!-- se rellena por JS -->
-      </div>
+      <div class="campeonato-resumen" id="campeonato-resumen"></div>
+      <div class="campeonato-panel active" id="campeonato-grupos" data-campeonato-panel="grupos"></div>
+      <div class="campeonato-panel" id="campeonato-preliminar" data-campeonato-panel="preliminar"></div>
+      <div class="campeonato-panel" id="campeonato-repesca" data-campeonato-panel="repesca"></div>
+      <div class="campeonato-panel" id="campeonato-ronda64" data-campeonato-panel="ronda64"></div>
     </section>
 
-    <!-- Pantalla: Municipios -->
+    <!-- Pantalla: Países -->
     <section id="sec-municipios" class="section">
       <header class="seccion-header">
-        <h1>MUNICIPIOS</h1>
+        <h1>PAÍSES</h1>
         <div class="buscador-filtros">
-          <input type="text" id="buscador-municipios" placeholder="Buscar municipio..." />
+          <input type="text" id="buscador-municipios" placeholder="Buscar país..." />
           <select id="filtro-comunidad"></select>
           <select id="filtro-provincia"></select>
         </div>
@@ -154,22 +159,16 @@
       </header>
       <div class="config-panel">
         <div class="config-grupo">
-          <h3>Datos de la competición</h3>
-          <label for="input-episodio">Número de episodio</label>
-          <input type="number" id="input-episodio" min="1" step="1" inputmode="numeric" />
-          <p class="config-nota">Se aplicará a la próxima batalla y conservará el progreso actual de 3 batallas.</p>
-          <button class="btn-config" id="btn-guardar-episodio">Guardar episodio</button>
-          <p class="config-nota">Limpia la pantalla y reinicia el contador a 0; la próxima batalla será 1/3. No borra el historial ni la clasificación.</p>
-          <button class="btn-config" id="btn-limpiar-pantalla-batalla">Limpiar pantalla de batalla</button>
-          <button class="btn-config" id="btn-exportar">Exportar datos (JSON)</button>
-          <button class="btn-config" id="btn-importar">Importar datos (JSON)</button>
+          <h3>Datos del campeonato</h3>
+          <p class="config-nota">El campeonato guarda los 195 países, los 13 grupos, las 26 batallas de clasificación, la preliminar, la repesca y la ronda de 64. Importar sustituye la partida actual.</p>
+          <button class="btn-config" id="btn-exportar">Exportar partida (JSON)</button>
+          <button class="btn-config" id="btn-importar">Importar partida (JSON)</button>
           <input type="file" id="input-importar" style="display:none;" accept=".json" />
           <button class="btn-config btn-peligro" id="btn-reiniciar">Reiniciar competición</button>
         </div>
         <div class="config-grupo">
-          <h3>Municipios de muestra</h3>
-          <p class="config-nota" id="resumen-municipios">Añade o reemplaza el listado de municipios mediante JSON.</p>
-          <button class="btn-config" id="btn-recargar-municipios">Recargar municipios de muestra</button>
+          <h3>Estado del campeonato</h3>
+          <p class="config-nota" id="resumen-municipios">195 países · 13 grupos · 0/26 batallas de clasificación.</p>
         </div>
         <div class="config-grupo">
           <h3>Créditos de imágenes</h3>
@@ -178,25 +177,61 @@
         </div>
         <div class="config-grupo">
           <h3>Grabación vertical</h3>
-          <p class="config-nota">Centra la app en un marco 9:16 y reserva espacio para los controles de TikTok. Para salir, vuelve aquí desde el menú.</p>
+          <p class="config-nota">Activa el marco 9:16 cuando vayas a grabar. En iPhone, abre la PWA desde el icono, mantén el móvil vertical y sube la grabación sin recortarla manualmente. Para salir, vuelve aquí desde el menú.</p>
           <button class="btn-config" id="btn-modo-grabacion" type="button" aria-pressed="false">Activar modo de grabación 9:16</button>
         </div>
         <div class="config-grupo">
           <h3>Sonido</h3>
-          <p class="config-nota">Efectos para botones, impactos, curaciones y resultados.</p>
+          <p class="config-nota">Efectos para la intro de episodio, botones, impactos, curaciones y resultados.</p>
           <button class="btn-config" id="btn-sonidos" type="button" aria-pressed="true">Desactivar efectos de sonido</button>
         </div>
         <div class="estado-config" id="estado-config"></div>
       </div>
     </section>
+
+    <div
+      class="episodio-intro"
+      id="episodio-intro"
+      role="status"
+      aria-live="polite"
+      aria-hidden="true"
+      aria-label="Episode intro"
+    >
+      <div class="episodio-intro__contenido">
+        <div class="episodio-intro__emblema-marco">
+          <img class="episodio-intro__emblema" src="assets/pueblos-league.png" alt="" />
+        </div>
+        <img
+          class="episodio-intro__comenta"
+          src="assets/comenta-tu-pueblo.png"
+          alt="Comment your town to take part"
+        />
+      </div>
+    </div>
   </div>
 
-  <script src="data/municipios.js"></script>
-  <script src="data/municipios-pequenos.js"></script>
+  <dialog
+    class="clasificacion-popup"
+    id="popup-clasificacion"
+    aria-labelledby="popup-clasificacion-titulo"
+    aria-describedby="popup-clasificacion-cambio"
+  >
+    <div class="clasificacion-popup__contenido">
+      <p class="clasificacion-popup__eyebrow">RESULTADO DE LA BATALLA</p>
+      <h2 id="popup-clasificacion-titulo" tabindex="-1"></h2>
+      <div class="clasificacion-popup__cambio" id="popup-clasificacion-cambio"></div>
+      <section class="clasificacion-popup__tabla-seccion" aria-labelledby="popup-clasificacion-tabla-titulo">
+        <h3 id="popup-clasificacion-tabla-titulo">Top 10 y puesto del ganador</h3>
+        <div class="clasificacion-popup__tabla-contenedor" id="popup-clasificacion-tabla"></div>
+      </section>
+    </div>
+  </dialog>
+
+  <script src="data/paises.js"></script>
+  <script src="js/campeonato.js"></script>
   <script src="js/storage.js"></script>
   <script src="js/stats.js"></script>
   <script src="js/battle.js"></script>
-  <script src="js/league.js"></script>
   <script src="js/ui.js"></script>
   <script src="js/sonidos.js"></script>
   <script src="js/simulation.js"></script>

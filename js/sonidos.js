@@ -69,6 +69,16 @@
           { frecuencia: 590, retraso: 0.045, duracion: 0.07 },
         ], "sine", 0.045);
         break;
+      case "intro-episodio":
+        reproducirTonos([
+          { frecuencia: 130.81, duracion: 0.42 },
+          { frecuencia: 196, retraso: 0.12, duracion: 0.38 },
+          { frecuencia: 261.63, retraso: 0.3, duracion: 0.34 },
+          { frecuencia: 392, retraso: 0.5, duracion: 0.36 },
+          { frecuencia: 523.25, retraso: 0.72, duracion: 0.42 },
+          { frecuencia: 783.99, retraso: 0.96, duracion: 0.55 },
+        ], "triangle", 0.045);
+        break;
       case "inicio":
         reproducirTonos([
           { frecuencia: 390, duracion: 0.09 },
@@ -138,6 +148,20 @@
     else reproducir("empate");
   }
 
+  function reproducirCuentaAtras(paso) {
+    const frecuencias = [523.25, 659.25, 783.99];
+    if (Number.isInteger(paso) && paso >= 0 && paso < frecuencias.length) {
+      reproducirTonos([{ frecuencia: frecuencias[paso], duracion: 0.1 }], "triangle", 0.07);
+      return;
+    }
+    if (paso === frecuencias.length) {
+      reproducirTonos([
+        { frecuencia: 1046.5, duracion: 0.1 },
+        { frecuencia: 1318.51, retraso: 0.09, duracion: 0.18 },
+      ], "triangle", 0.08);
+    }
+  }
+
   function alternar() {
     activados = !activados;
     try {
@@ -153,6 +177,7 @@
     pasoRuleta,
     fijarRuleta,
     finalizarSorteo,
+    reproducirCuentaAtras,
     alternar,
     activados: () => activados,
   };
